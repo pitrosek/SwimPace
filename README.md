@@ -1,6 +1,6 @@
 # 🏊‍♂️ SwimPace
 
-Klubová aplikace pro plavce (závodníky) a trenéry, která zjednodušuje organizaci tréninků a závodů. Každý plavecký klub má v aplikaci vlastní oddělený prostor – své trenéry, plavce, závody, přihlášky a výsledky.
+Soukromá klubová aplikace pro správu plavců, trenérů, závodů a výsledků. Každý klub má vlastní oddělený prostor a dashboard. Účty nevznikají veřejnou registrací: kluby a trenérské účty spravuje administrátor, trenér vytváří účty plavců svého klubu.
 
 > ⚠️ **Aktuálně se jedná o prototyp.** Část funkcí popsaných níže je hotová, část je teprve v plánu (viz [Stav projektu](#-stav-projektu) a [Roadmapa](#-roadmapa)).
 
@@ -12,10 +12,11 @@ Inspirace: [Swimpion](https://www.swimpion.cz), Swim.com
 
 Cílem je vytvořit přehledný systém, kde:
 
-- trenéři plánují závody (a později tréninky) pro svůj klub,
+- administrátor zakládá kluby, trenérské účty a přiřazuje trenéry ke klubům,
+- trenéři spravují plavce a závody pouze v klubech, ke kterým jsou přiřazeni,
 - trenéři přihlašují své svěřence na závody a po skončení zadávají skutečné výsledky,
 - plavci vidí své závody, časy, umístění, body a osobní rekordy,
-- každý uživatel má svou roli a odpovídající oprávnění,
+- každý uživatel vidí pouze části aplikace odpovídající jeho účtu a klubovým vazbám,
 - součástí bude docházka a statistiky plavců (výsledky, body FINA).
 
 Aplikace **negeneruje náhodné výsledky** – trenér po skončení závodu zadává skutečné časy, umístění a body.
@@ -23,13 +24,15 @@ Aplikace **negeneruje náhodné výsledky** – trenér po skončení závodu za
 Hlavní tok aplikace:
 
 ```text
-Klub vznikne nebo se vybere
+Administrátor vytvoří klub a trenérský účet
+  -> přiřadí trenéra ke klubu
+  -> trenér vytvoří účet plavce a aktivní členství
   -> trenér vytvoří závod
   -> trenér přidá disciplíny
-  -> trenér přihlásí své plavce
+  -> trenér přihlásí plavce svého klubu
   -> závod proběhne
   -> po skončení trenér zadá výsledky
-  -> plavci si výsledky zobrazí
+  -> plavci daného klubu si zobrazí výsledky
 ```
 
 ---
@@ -38,50 +41,50 @@ Klub vznikne nebo se vybere
 
 - Python / Django
 - MariaDB (cílová databáze)
-- Docker *(plánováno)*
+- Docker Compose (lokální vývoj Django + MariaDB)
 
 ---
 
 ## 👥 Uživatelské role
 
 ### 🛠️ Administrátor
-- spravuje celou aplikaci (kluby, uživatele, závody, disciplíny),
+- zakládá a spravuje kluby a účty trenérů,
+- přiřazuje trenéry ke klubům a spravuje globální katalogy,
 - řeší problematické nebo duplicitní záznamy,
 - má přístup ke všem klubům.
 
 ### 🧑‍🏫 Trenér
-- může působit ve více klubech (lze rozlišit běžného trenéra a správce klubu),
-- spravuje své svěřence a zve plavce do klubu,
+- může působit ve více klubech, pokud ho tam přiřadí administrátor,
+- vytváří účty plavců a jejich členství pouze ve svých aktivních klubech,
+- nastaví plavci dočasné heslo, které si plavec při prvním přihlášení změní,
 - vytváří závody pro svůj klub a přidává k nim disciplíny,
 - přihlašuje plavce na disciplíny,
 - po skončení závodu zadává a upravuje výsledky,
 - sleduje statistiky a přehled klubu.
 
 ### 🏊‍♂️ Plavec
-- při registraci nemusí patřit do žádného klubu,
-- vidí svůj osobní profil a může přijmout pozvánku do klubu,
-- po aktivaci členství vidí klubový dashboard daného klubu,
+- účet a aktivní členství mu vytvoří trenér jeho klubu; veřejná registrace není povolena,
+- při prvním přihlášení změní dočasné heslo,
+- vidí svůj profil, závody a výsledky v rozsahu svých klubových členství,
 - vidí své závody, časy, umístění, body a osobní rekordy,
 - **nemůže** měnit oficiální výsledky.
 
-Jeden uživatel může mít současně profil plavce i trenéra. Role proto nejsou
-uložené jako jediná hodnota v uživatelském profilu, ale vyplývají z existence
-profilu `Plavec` a/nebo `Trener`. Oprávnění trenéra jsou dále určena jeho
-aktivním působením v konkrétním klubu.
+Uživatel může mít současně profil plavce i trenéra. Profily `Plavec` a
+`Trener` jsou oddělené od přihlašovacího účtu. Oprávnění trenéra v konkrétním
+klubu vychází z jeho aktivního záznamu `TreneriKlubu`, nikoli ze jména nebo
+ručně vybrané role v profilu.
 
 ### 📋 Přehled oprávnění
 
-| Akce | Administrátor | Trenér (svůj klub) | Plavec s členstvím | Plavec bez klubu |
-|---|:---:|:---:|:---:|:---:|
-| Správa klubů a uživatelů | ✅ | ❌ | ❌ | ❌ |
-| Vytvoření závodu | ✅ | ✅ | ❌ | ❌ |
-| Přihlášení plavců na závod | ✅ | ✅ | ❌ | ❌ |
-| Zadání / úprava výsledků | ✅ | ✅ (po skončení závodu) | ❌ | ❌ |
-| Pozvání plavce do klubu | ✅ | ✅ | ❌ | ❌ |
-| Přijetí pozvánky | – | – | ✅ | ✅ |
-| Klubový dashboard | ✅ | ✅ | ✅ | ❌ |
-| Vlastní profil, výsledky, rekordy | ✅ | ✅ | ✅ | ✅ (jen profil) |
-| Veřejné závody a výsledky | ✅ | ✅ | ✅ | ✅ |
+| Akce | Administrátor | Trenér (svůj klub) | Plavec s členstvím |
+|---|:---:|:---:|:---:|
+| Správa klubů a trenérských účtů | ✅ | ❌ | ❌ |
+| Přiřazení trenéra ke klubu | ✅ | ❌ | ❌ |
+| Vytvoření účtu plavce | ❌ | ✅ | ❌ |
+| Veřejná registrace | ❌ | ❌ | ❌ |
+| Správa závodů a výsledků | ✅ | ✅ (svůj klub) | ❌ |
+| Klubový dashboard | ✅ | ✅ (svůj klub) | ✅ (svůj klub) |
+| Vlastní profil a výsledky | ✅ | ✅ | ✅ |
 
 ---
 
@@ -117,47 +120,43 @@ Zavod
        -> Vysledek
 ```
 
-Aplikace je rozdělena na tři části:
+Aplikace je soukromá, bez veřejné registrace. Její cílové části jsou:
 
-- **Veřejná část** – seznam závodů, zveřejněné výsledky, kluby, základní profily.
-- **Klubová část** – dashboard klubu, trenéři, plavci, přihlášky, výsledky.
-- **Administrace** – správa klubů, závodů, disciplín a účtů.
+- **Administrace** – správa klubů, trenérských účtů a globálních číselníků.
+- **Klubová část** – samostatný dashboard, trenéři, plavci, závody, přihlášky a výsledky daného klubu.
+- **Plavecká část** – vlastní profil a data plavce v jeho klubech.
+
+Veřejné stránky a veřejné profily nejsou součástí aktuálně zvoleného soukromého
+workflow.
 
 ---
 
 ## 🔐 Registrace a členství v klubu
 
-### Trenér
-Při registraci trenér:
+Veřejná registrace není povolena. Účty a kluby zakládá administrátor; trenér
+může vytvářet účty plavců pouze v klubech, ve kterých má aktivní působení.
 
-- vybere existující klub, **nebo**
-- zvolí „Můj klub není v seznamu“ a vytvoří nový (název, město, stát, případně datum založení).
+Při vytvoření účtu plavce trenér nastaví dočasné heslo. V rámci jedné databázové
+transakce vznikne uživatelský účet, profil plavce a aktivní členství v
+zvoleném klubu. Plavec musí při prvním přihlášení dočasné heslo změnit, než
+bude pokračovat do aplikace. Trenér vidí ve formuláři pouze své aktivní kluby.
 
-Název klubu (resp. kombinace názvu a města) se kontroluje proti duplicitám.
-Po vytvoření klubu vznikne trenérovi záznam `TreneriKlubu` s rolí správce
-klubu. Trenér tak může později působit i v dalších klubech.
+Předání uživatelského jména a dočasného hesla plavci probíhá mimo aplikaci;
+hesla se neposílají e-mailem. Administrátor vytváří klub, uživatelský účet
+trenéra, profil trenéra a jeho přiřazení ke klubu přes Django administraci.
 
-### Plavec
-Plavec při registraci klub **nevybírá**. Začíná jako plavec bez klubu – vidí pouze svůj profil a čeká na pozvánku od trenéra.
-
-### Přidání plavce do klubu
-Nejbezpečnější je pozvánka nebo pozvánkový kód (přidávání podle jména je rizikové kvůli shodným jménům):
+Členství je samostatný model `ClenstviKlubu`, aby se zachovala historie
+působení plavce v klubech. Aktuální model eviduje aktivní a ukončené členství.
+Pozvánky nejsou součástí aktuálního modelu ani implementace; případně se
+doplní později, pokud je budeme potřebovat.
 
 ```text
-Plavec se zaregistruje
-  -> nemá klub
-  -> trenér vytvoří pozvánku nebo kód
-  -> plavec pozvánku přijme
-  -> členství se aktivuje
-  -> plavec získá přístup ke klubovému dashboardu
+Administrátor vytvoří klub a účet trenéra
+  -> přiřadí trenéra ke klubu
+  -> trenér vytvoří účet plavce a nastaví dočasné heslo
+  -> vznikne aktivní členství plavce v klubu
+  -> plavec se poprvé přihlásí a změní si heslo
 ```
-
-Členství je samostatný model, aby se zachovala historie přestupů mezi kluby.
-Jeden plavec může mít v jednom klubu více historických členství, ale aktivní
-časové intervaly členství se nesmí překrývat. Přijetí pozvánky a vytvoření
-nebo aktivace členství probíhá v jedné transakci.
-
-Stavy členství: `čeká na potvrzení` · `aktivní` · `odmítnuté` · `ukončené`
 
 ---
 
@@ -196,11 +195,11 @@ Model `Disciplina`: kód, název, délka, styl (stabilní interní hodnota,
 např. `volny_zpusob`; český název jen pro zobrazení), typ (individuální /
 štafeta), aktivní.
 
-Pohlaví není vlastností osoby a soutěžní kategorie zároveň. U plavce a
-trenéra se eviduje osobní údaj `pohlavi_osoby`; u konkrétní disciplíny závodu
-se případně eviduje `kategorie_pohlavi` (`muz`, `zena`, `smiseny`,
-`otevrena`). Věk se řeší samostatnou entitou `VekovaKategorie`, která se
-přiřazuje k disciplíně konkrétního závodu.
+Osobní pohlaví a soutěžní kategorie jsou odlišné údaje. U plavce a trenéra se
+eviduje osobní údaj `pohlavi`; u konkrétní disciplíny závodu se eviduje
+volitelná `kategorie_pohlavi` (`muz`, `zena`, `smiseny`, `otevrena`). Věk se řeší
+samostatnou entitou `VekovaKategorie`, která se přiřazuje k disciplíně
+konkrétního závodu.
 
 Konkrétní závod má vlastní výběr disciplín přes vazbu:
 
@@ -209,7 +208,8 @@ Zavod -> DisciplinyZavodu -> Disciplina
 ```
 
 `DisciplinyZavodu` obsahuje pořadí, číslo disciplíny, plánovaný začátek,
-pohlavní kategorii a případně věkovou kategorii.
+pohlavní kategorii a povinnou věkovou kategorii. Pro disciplínu bez věkového
+omezení se použije explicitní kategorie „Bez věkového omezení“.
 
 Každá disciplína závodu může mít jednu nebo více částí přes `CastZavodu`:
 rozplavbu, semifinále nebo finále. Tím lze zaznamenat výsledek plavce nebo
@@ -256,8 +256,6 @@ erDiagram
     KLUB ||--o{ TRENERI_KLUBU : má
     KLUB ||--o{ CLENSTVI_KLUBU : má
     PLAVEC ||--o{ CLENSTVI_KLUBU : má
-    KLUB ||--o{ POZVANKA_DO_KLUBU : posílá
-    PLAVEC ||--o{ POZVANKA_DO_KLUBU : dostává
     KLUB ||--o{ ZAVOD : pořádá
     TRENER ||--o{ ZAVOD : vytvořil
     ZAVOD ||--o{ DISCIPLINY_ZAVODU : obsahuje
@@ -273,22 +271,36 @@ erDiagram
     REGISTRACE ||--o{ VYSLEDEK : má
     KLUB ||--o{ STAFETA : sestavuje
     ZAVOD ||--o{ STAFETA : používá
+    USER ||--o| PROFIL_UCTU : má
+    KLUB ||--o{ TRENINK : pořádá
+    TRENINK ||--o{ DOCHAZKA : eviduje
+    PLAVEC ||--o{ DOCHAZKA : má
 ```
 
-> Diagram odpovídá cílovému datovému modelu. Některé vazby zatím nejsou
-> implementované v kódu – viz Roadmapa.
+Diagram znázorňuje aktuální Django model. Přístupová pravidla a některé
+meziklubové kontroly se musí vynucovat také v aplikační logice a testech.
 
 ---
 
 ## 📊 Dashboardy
 
+Následující dashboardy jsou cílové funkce. Staré obrazovky prototypu se budou
+postupně nahrazovat; kompletní nové dashboardy zatím nejsou hotové.
+
 ### Trenér
-Vidí pouze svůj klub: přehled klubu, seznam trenérů a plavců, pozvánky a členství, závody rozdělené na nadcházející / probíhající / ukončené, vytvoření závodu, přihlášení plavců, **hromadné zadávání výsledků v tabulce** a klubové statistiky.
+Vidí pouze kluby, ve kterých má aktivní působení: přehled klubu, trenéry,
+plavce a členství, závody rozdělené na nadcházející / probíhající / ukončené,
+vytváření závodů, přihlašování plavců, **hromadné zadávání výsledků v
+tabulce** a klubové statistiky.
 
 ### Plavec
-Vidí své osobní údaje, stav členství, nadcházející a dokončené závody, výsledky, historii časů podle disciplín (po rozkliknutí závodu), **osobní rekordy** (filtrovatelné podle stylu, vzor Swimpion), umístění a body. Docházka na tréninky přijde v budoucím rozšíření.
+Vidí své osobní údaje, aktivní i historická členství, závody, výsledky,
+historii časů podle disciplín, **osobní rekordy**, umístění a body. Docházku
+na tréninky lze přidat do plaveckého přehledu.
 
-Plavec bez klubu vidí jen svůj profil a případné pozvánky.
+### Administrátor
+Spravuje kluby a účty trenérů, přiřazuje trenéry ke klubům a má přístup k
+celému systému.
 
 ---
 
@@ -300,67 +312,73 @@ Trenér vytvoří trénink s místem (bazén), popisem, plánem (série, vzdále
 
 ## 🔒 Bezpečnostní a validační pravidla
 
-- Uživatel nesmí získat přístup k datům klubu změnou ID v URL.
-- Každý klubový dotaz je filtrován přes klub přihlášeného uživatele.
-- Trenér spravuje pouze kluby, ve kterých má aktivní působení a potřebnou roli.
-- Plavce nebo štafetu může přihlásit jen za klub, ke kterému má oprávnění a
-  pro který má účastník aktivní členství.
-- Plavec může upravovat pouze vlastní neoficiální údaje.
-- Výsledky zadává pouze oprávněný trenér po skončení závodu.
+- Veřejná registrace není povolena; účty trenérů vytváří administrátor a účty
+  plavců trenéři v rámci svých klubů.
+- Přístup ke klubovým datům se řídí databázovým přiřazením, nikoli ID v URL,
+  jménem trenéra nebo názvem klubu.
+- Každý klubový dotaz musí být filtrován podle klubu, ke kterému má přihlášený
+  uživatel oprávnění.
+- Trenér spravuje pouze kluby, ve kterých má aktivní působení.
+- Přihlásit lze pouze plavce s aktivním členstvím v klubu závodu.
+- Výsledky může zadávat pouze oprávněný trenér; zápis až po skončení závodu
+  se musí vynutit aplikační logikou.
 - Registrace obsahuje právě jednoho účastníka: plavce nebo štafetu.
-- Disciplína musí patřit ke konkrétnímu závodu; registrace je unikátní.
-- Čas nesmí být záporný, umístění musí být kladné (pokud je vyplněné), body mají validovaný rozsah.
-- Konec závodu, členství a působení trenéra musí být po začátku příslušného
-  intervalu.
-- Aktivní členství stejného plavce ve stejném klubu se nesmí překrývat.
-- Přijatá pozvánka musí vést k vytvoření nebo aktivaci členství.
-- Klub a závod nesmí vznikat s prázdnými povinnými údaji.
-- Oprávnění mezi kluby budou pokryta testy (povolený i zakázaný přístup).
+- Disciplína musí patřit ke konkrétnímu závodu; registrace i výsledek mají
+  databázové unikátní omezení.
+- Čas se ukládá v nezáporných setinách sekundy; umístění a body mají validované
+  rozsahy.
+- Konec závodu, členství a působení trenéra musí následovat po jejich začátku.
+- Model obsahuje omezení pořadí intervalů, ale nepřekrývání aktivních členství
+  a působení je nutné doplnit aplikační kontrolou a testy.
+- Oprávnění mezi kluby musí být pokryta testy povoleného i zakázaného přístupu.
 
 ---
 
 ## ✅ Stav projektu
 
-**Cílový datový model:**
+**Hotové technické základy:**
 
-- uživatel může mít profil plavce, trenéra nebo oba profily,
-- trenér může působit ve více klubech prostřednictvím `TreneriKlubu`,
-- plavec se ke klubu váže přes historické `ClenstviKlubu`,
-- pozvánky a členství mají oddělený životní cyklus,
-- registrace podporuje jednotlivce i štafetu,
-- výsledky jsou navázané na konkrétní část závodu,
-- model podporuje rozplavby, semifinále, finále a věkové kategorie,
-- čas výkonu se ukládá v setinách sekundy.
+- nové Django modely odpovídají soukromému klubovému workflow,
+- modely podporují profily plavce a trenéra, více klubových působení trenéra
+  a historická členství plavců,
+- závody, disciplíny závodu, části závodu, registrace, štafety, výsledky,
+  tréninky a docházka mají připravené modely,
+- věková kategorie disciplíny závodu je povinná; pro neomezený věk existuje
+  explicitní kategorie,
+- migrace byly aplikovány a ověřeny v MariaDB,
+- projekt lze spustit přes Docker Compose s Django a MariaDB,
+- základní soukromý tok vytvoření účtu plavce trenérem a vynucení změny
+  dočasného hesla má testy.
 
-**Další hlavní etapa:** převést tento model do Django modelů a následně do
-uživatelského rozhraní – klubový dashboard, vytváření závodů, katalog
-disciplín, pozvánky plavcům, registrace štafet a trenérské zadávání výsledků.
+**Aktuální stav aplikace:** původní stránky a část původní logiky jsou stále
+prototyp. Nové dashboardy, klubová izolace napříč všemi pohledy, závodní
+workflow a kompletní nové UI je potřeba implementovat a testovat. Nová aplikační
+logika zatím nebyla samostatně ověřena proti MariaDB; automatické testy běží na
+SQLite.
 
 ---
 
 ## 🗺️ Roadmapa
 
-- [ ] 1. Přepsání cílového datového modelu do Django modelů
-- [ ] 2. Migrace na MariaDB a doplnění databázových omezení
-- [ ] 3. Model členství, působení trenérů a pozvánek do klubu
-- [ ] 4. Kontrola oprávnění trenéra podle konkrétního klubu
-- [ ] 5. Úprava registrace pro jednotlivce i štafety
-- [ ] 6. Model částí závodu, rozplaveb, semifinále a finále
-- [ ] 7. Věkové a pohlavní kategorie disciplín
-- [ ] 8. Trenérský dashboard filtrovaný podle klubu
-- [ ] 9. Formulář pro vytvoření závodu a výběr disciplín
-- [ ] 10. Přihlašování plavců a sestavování štafet
-- [ ] 11. Zablokování zadávání výsledků před koncem závodu
-- [ ] 12. Hromadný formulář pro výsledky
-- [ ] 13. Automatický výpočet / kontrola umístění
-- [ ] 14. Dashboard plavce, osobní rekordy a statistiky
-- [ ] 15. Testy oprávnění a integrity mezi kluby
-- [ ] 16. Opravy validací vstupů a UI
-- [ ] 17. OAuth přihlášení
-- [ ] 18. Docker a produkční nasazení
+- [x] 1. Přepracovat cílový datový model v Django
+- [x] 2. Připravit MariaDB, Docker Compose a aplikovat databázové migrace
+- [x] 3. Připravit model klubů, trenérských působení, členství a závodních dat
+- [x] 4. Vytvořit základní soukromý tok založení účtu plavce trenérem
+- [ ] 5. Dokončit administrátorskou správu klubů, účtů trenérů a přiřazení
+- [ ] 6. Nahradit prototyp novými oddělenými dashboardy
+- [ ] 7. Vynutit a otestovat izolaci dat mezi kluby ve všech pohledech
+- [ ] 8. Připravit katalog disciplín a formulář vytvoření závodu
+- [ ] 9. Přidat přihlašování plavců a sestavování štafet
+- [ ] 10. Přidat výsledky podle částí závodu a pravidla jejich zadávání
+- [ ] 11. Vytvořit dashboard plavce, historii výkonů a osobní rekordy
+- [ ] 12. Doplnit testy oprávnění, klubových intervalů a závodního workflow
+- [ ] 13. Dokončit validace, přístupnost a responzivní UI
+- [ ] 14. Vyhodnotit OAuth a další způsoby přihlašování
+- [ ] 15. Připravit produkční konfiguraci a nasazení
 
 ### 🚀 Budoucí rozšíření
 
+- pozvánky plavcům (pokud nahradí nebo doplní vytváření účtů trenérem),
 - tréninky a docházka
 - notifikace
 - chat mezi trenérem a plavcem
@@ -371,60 +389,88 @@ disciplín, pozvánky plavcům, registrace štafet a trenérské zadávání vý
 
 ```text
 SwimPace/
-├── add_disciplines.py
-├── check_registrations.py
-├── create_future_zavod.py
-├── create_trener.py
-├── db.sqlite3
+├── .dockerignore
+├── .env.example
+├── Dockerfile
+├── compose.yaml
 ├── manage.py
 ├── plavecke_zavody/
-│   ├── __init__.py
-│   ├── asgi.py
 │   ├── settings.py
 │   ├── urls.py
+│   ├── asgi.py
 │   └── wsgi.py
-├── register_petr.py
 ├── requirements.txt
 └── zavody/
-    ├── __init__.py
-    ├── admin.py
-    ├── apps.py
     ├── models.py
-    ├── tests.py
+    ├── forms.py
+    ├── middleware.py
+    ├── admin.py
     ├── views.py
+    ├── tests.py
     ├── migrations/
-    │   ├── 0001_initial.py
-    │   ├── 0002_userprofile.py
-    │   ├── 0003_vysledek_cas.py
-    │   └── __init__.py
+    │   ├── 0001_initial_private_club_model.py
+    │   └── 0002_require_vekova_kategorie.py
     └── templates/
         ├── base.html
         └── zavody/
-            ├── add_plavec_to_klub.html
-            ├── add_sverenek.html
-            ├── home.html
-            ├── klub_detail.html
-            ├── kluby_list.html
-            ├── login.html
-            ├── plavci_list.html
-            ├── plavec_detail.html
-            ├── profile.html
-            ├── register.html
-            ├── stat_detail.html
-            ├── stat_list.html
-            ├── trener_detail.html
-            ├── treneri_list.html
-            ├── zapsat_plavce_na_zavod.html
-            ├── zavod_detail.html
-            └── zavody_list.html
+            ├── create_swimmer.html
+            └── change_password.html
 ```
+
+V adresáři šablon jsou také starší stránky prototypu; budou postupně
+nahrazeny novým klubovým rozhraním.
 
 ---
 
 ## 💻 Spuštění projektu
 
+### Docker Compose (Django + MariaDB)
+
+Vyžaduje Docker Engine a Docker Compose plugin. Nejdříve vytvořte lokální
+konfiguraci prostředí a nastavte vlastní tajné hodnoty:
+
 ```bash
-git clone https://github.com/TVUJ-UCET/TVUJ-REPOZITAR.git
+cp .env.example .env
+nano .env
+```
+
+Změňte `DJANGO_SECRET_KEY`, `MARIADB_PASSWORD` a `MARIADB_ROOT_PASSWORD`.
+Soubor `.env` se do Gitu neukládá.
+
+Spuštění a sestavení:
+
+```bash
+docker compose up -d --build
+```
+
+Na systémech, kde uživatel nemá oprávnění k Docker socketu, použijte
+`sudo docker compose` místo `docker compose`.
+Aplikace bude dostupná na `http://localhost:8000`. Při startu se automaticky
+aplikují Django migrace.
+
+Vytvoření administrátorského účtu:
+
+```bash
+docker compose exec web python manage.py createsuperuser
+```
+
+Příkazy Dockeru lze předřadit `sudo`, pokud aktuální uživatel nemá přístup k
+Docker socketu. Stav migrací zkontrolujete příkazem
+`docker compose exec web python manage.py showmigrations zavody`.
+
+Zastavení aplikace bez odstranění databázových dat:
+
+```bash
+docker compose down
+```
+
+Data MariaDB jsou uložena v pojmenovaném Docker volume `mariadb_data`.
+Nepoužívejte `docker compose down -v`, pokud chcete data zachovat.
+
+### Místní vývoj bez Dockeru
+
+```bash
+git clone https://github.com/pitrosek/SwimPace.git
 cd SwimPace
 
 python3 -m venv .venv

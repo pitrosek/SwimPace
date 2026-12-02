@@ -1,213 +1,611 @@
-from django.db import models
-from django.core.validators import MinValueValidator
 from django.contrib.auth.models import User
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
 
 
-class UserProfile(models.Model):
-    """Uživatelský profil s rolí (plavec nebo trenér)"""
-    
-    ROLE_CHOICES = [
-        ('plavec', 'Plavec'),
-        ('trener', 'Trenér'),
-    ]
-    
-    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
-    role = models.CharField(max_length=10, choices=ROLE_CHOICES)
-    created_at = models.DateTimeField(auto_now_add=True)
-    
+class PohlaviOsoby(models.TextChoices):
+    MUZ = "muz", "Muž"
+    ZENA = "zena", "Žena"
+    NEUVEDENO = "neuvedeno", "Neuvedeno"
+
+
+class KategoriePohlavi(models.TextChoices):
+    MUZ = "muz", "Muži"
+    ZENA = "zena", "Ženy"
+    SMISENY = "smiseny", "Smíšený"
+    OTEVRENA = "otevrena", "Otevřená"
+
+
+class StavClenstvi(models.TextChoices):
+    AKTIVNI = "aktivni", "Aktivní"
+    UKONCENE = "ukoncene", "Ukončené"
+
+
+class StylPlavani(models.TextChoices):
+    VOLNY_ZPUSOB = "volny_zpusob", "Volný způsob"
+    ZNAK = "znak", "Znak"
+    PRSA = "prsa", "Prsa"
+    MOTYLEK = "motylek", "Motýlek"
+    POLOHOVY_ZAVOD = "polohovy_zavod", "Polohový závod"
+
+
+class TypDiscipliny(models.TextChoices):
+    INDIVIDUALNI = "individualni", "Individuální"
+    STAFETA = "stafeta", "Štafeta"
+
+
+class StavRegistrace(models.TextChoices):
+    PRIHLASEN = "prihlasen", "Přihlášen"
+    ODHLASEN = "odhlasen", "Odhlášen"
+    NENASTOUPIL = "nenastoupil", "Nenastoupil"
+
+
+class TypCastiZavodu(models.TextChoices):
+    ROZPLAVBA = "rozplavba", "Rozplavba"
+    SEMIFINALE = "semifinale", "Semifinále"
+    FINALE = "finale", "Finále"
+
+
+class StavVysledku(models.TextChoices):
+    PLATNY = "platny", "Platný"
+    NEDOKONCIL = "nedokoncil", "Nedokončil"
+    DISKVALIFIKOVAN = "diskvalifikovan", "Diskvalifikován"
+    BEZ_VYSLEDKU = "bez_vysledku", "Bez výsledku"
+
+
+class StavDochazky(models.TextChoices):
+    PRIHLASEN = "prihlasen", "Přihlášen"
+    PRITOMEN = "pritomen", "Přítomen"
+    NEPRITOMEN = "nepritomen", "Nepřítomen"
+    OMLUVEN = "omluven", "Omluven"
+
+
+class ProfilUctu(models.Model):
+    uzivatel = models.OneToOneField(
+        User, on_delete=models.CASCADE, related_name="profil_uctu"
+    )
+    vytvoril_uzivatel = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="vytvorene_ucty",
+    )
+    vyzaduje_zmenu_hesla = models.BooleanField(default=True)
+    vytvoreno = models.DateTimeField(auto_now_add=True)
+    upraveno = models.DateTimeField(auto_now=True)
+
     class Meta:
-        db_table = 'user_profile'
-        verbose_name = 'Uživatelský Profil'
-        verbose_name_plural = 'Uživatelské Profily'
-    
-    def __str__(self):
-        return f"{self.user.username} ({self.get_role_display()})"
+        db_table = "profil_uctu"
+        verbose_name = "Profil účtu"
+        verbose_name_plural = "Profily účtů"
 
 
 class Stat(models.Model):
-
-    stat_id = models.AutoField(primary_key=True)
-    nazev = models.CharField(max_length=4, unique=True)  # CZE, SVK, POL, GER, UKR
-    hymna = models.CharField(max_length=255, blank=True, null=True)
+    kod = models.CharField(max_length=3, unique=True)
+    nazev = models.CharField(max_length=100, unique=True)
 
     class Meta:
-        db_table = 'stat'
-        verbose_name = 'Stát'
-        verbose_name_plural = 'Státy'
+        db_table = "stat"
+        verbose_name = "Stát"
+        verbose_name_plural = "Státy"
+        ordering = ("nazev",)
 
     def __str__(self):
         return self.nazev
 
 
 class Mesto(models.Model):
-    
-    mesto_id = models.AutoField(primary_key=True)
+    stat = models.ForeignKey(Stat, on_delete=models.CASCADE, related_name="mesta")
     nazev = models.CharField(max_length=100)
-    symbol = models.BinaryField(blank=True, null=True)
-    stat = models.ForeignKey(Stat, on_delete=models.CASCADE)
 
     class Meta:
-        db_table = 'mesto'
-        verbose_name = 'Město'
-        verbose_name_plural = 'Města'
+        db_table = "mesto"
+        verbose_name = "Město"
+        verbose_name_plural = "Města"
+        ordering = ("stat__nazev", "nazev")
+        constraints = [
+            models.UniqueConstraint(fields=("stat", "nazev"), name="uniq_mesto_stat_nazev"),
+        ]
 
     def __str__(self):
         return f"{self.nazev} ({self.stat.nazev})"
 
 
 class Klub(models.Model):
-    
-    klub_id = models.AutoField(primary_key=True)
-    nazev = models.CharField(max_length=100)
-    mesto = models.ForeignKey(Mesto, on_delete=models.CASCADE)
+    mesto = models.ForeignKey(Mesto, on_delete=models.PROTECT, related_name="kluby")
+    vytvoril_uzivatel = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="vytvorene_kluby",
+    )
+    nazev = models.CharField(max_length=150)
     datum_zalozeni = models.DateField(blank=True, null=True)
+    popis = models.TextField(blank=True)
+    je_aktivni = models.BooleanField(default=True)
+    vytvoreno = models.DateTimeField(auto_now_add=True)
+    upraveno = models.DateTimeField(auto_now=True)
 
     class Meta:
-        db_table = 'klub'
-        verbose_name = 'Klub'
-        verbose_name_plural = 'Kluby'
+        db_table = "klub"
+        verbose_name = "Klub"
+        verbose_name_plural = "Kluby"
+        ordering = ("nazev",)
+        constraints = [
+            models.UniqueConstraint(fields=("mesto", "nazev"), name="uniq_klub_mesto_nazev"),
+        ]
 
     def __str__(self):
         return self.nazev
 
 
 class Plavec(models.Model):
-   
-    POHLAVI_CHOICES = [
-        ('M', 'Muž'),
-        ('Z', 'Žena'),
-    ]
-
-    plavec_id = models.AutoField(primary_key=True)
-    jmeno = models.CharField(max_length=100)
-    prijmeni = models.CharField(max_length=100)
-    rocnik = models.IntegerField()  # Rok narození
-    vaha = models.DecimalField(max_digits=5, decimal_places=2, blank=True, null=True)
-    vyska = models.DecimalField(max_digits=5, decimal_places=2, blank=True, null=True)
-    pohlavi = models.CharField(max_length=1, choices=POHLAVI_CHOICES)
-    foto = models.CharField(max_length=255, blank=True, null=True)
-    klub = models.ForeignKey(Klub, on_delete=models.SET_NULL, null=True)
-    stat = models.ForeignKey(Stat, on_delete=models.SET_NULL, null=True)
+    uzivatel = models.OneToOneField(
+        User, on_delete=models.PROTECT, related_name="profil_plavce"
+    )
+    stat = models.ForeignKey(
+        Stat, on_delete=models.SET_NULL, blank=True, null=True, related_name="plavci"
+    )
+    pohlavi = models.CharField(max_length=12, choices=PohlaviOsoby.choices)
+    rok_narozeni = models.PositiveIntegerField(
+        validators=[
+            MinValueValidator(1900),
+            MaxValueValidator(2100),
+        ]
+    )
+    vyska_cm = models.DecimalField(
+        max_digits=5, decimal_places=2, blank=True, null=True,
+        validators=[MinValueValidator(50), MaxValueValidator(250)],
+    )
+    vaha_kg = models.DecimalField(
+        max_digits=5, decimal_places=2, blank=True, null=True,
+        validators=[MinValueValidator(20), MaxValueValidator(300)],
+    )
+    foto = models.CharField(max_length=255, blank=True)
+    vytvoreno = models.DateTimeField(auto_now_add=True)
+    upraveno = models.DateTimeField(auto_now=True)
 
     class Meta:
-        db_table = 'plavec'
-        verbose_name = 'Plavec'
-        verbose_name_plural = 'Plavci'
+        db_table = "plavec"
+        verbose_name = "Plavec"
+        verbose_name_plural = "Plavci"
+
+    @property
+    def jmeno(self):
+        return self.uzivatel.first_name
+
+    @property
+    def prijmeni(self):
+        return self.uzivatel.last_name
 
     def __str__(self):
-        return f"{self.jmeno} {self.prijmeni}"
+        return f"{self.uzivatel.first_name} {self.uzivatel.last_name}".strip()
 
 
 class Trener(models.Model):
-    
-    POHLAVI_CHOICES = [
-        ('M', 'Muž'),
-        ('Z', 'Žena'),
-    ]
-
-    trener_id = models.AutoField(primary_key=True)
-    jmeno = models.CharField(max_length=100)
-    prijmeni = models.CharField(max_length=100)
-    pohlavi = models.CharField(max_length=1, choices=POHLAVI_CHOICES, blank=True, null=True)
-    foto = models.CharField(max_length=255, blank=True, null=True)
-    klub = models.ForeignKey(Klub, on_delete=models.SET_NULL, null=True)
-    stat = models.ForeignKey(Stat, on_delete=models.SET_NULL, null=True)
-    plavci = models.ManyToManyField(Plavec, related_name='treneri', blank=True)
+    uzivatel = models.OneToOneField(
+        User, on_delete=models.PROTECT, related_name="profil_trenera"
+    )
+    stat = models.ForeignKey(
+        Stat, on_delete=models.SET_NULL, blank=True, null=True, related_name="treneri"
+    )
+    pohlavi = models.CharField(
+        max_length=12, choices=PohlaviOsoby.choices, blank=True
+    )
+    foto = models.CharField(max_length=255, blank=True)
+    vytvoreno = models.DateTimeField(auto_now_add=True)
+    upraveno = models.DateTimeField(auto_now=True)
 
     class Meta:
-        db_table = 'trener'
-        verbose_name = 'Trenér'
-        verbose_name_plural = 'Trenéři'
+        db_table = "trener"
+        verbose_name = "Trenér"
+        verbose_name_plural = "Trenéři"
+
+    @property
+    def jmeno(self):
+        return self.uzivatel.first_name
+
+    @property
+    def prijmeni(self):
+        return self.uzivatel.last_name
 
     def __str__(self):
-        return f"{self.jmeno} {self.prijmeni}"
+        return f"{self.uzivatel.first_name} {self.uzivatel.last_name}".strip()
+
+
+class TreneriKlubu(models.Model):
+    klub = models.ForeignKey(Klub, on_delete=models.CASCADE, related_name="působeni_treneru")
+    trener = models.ForeignKey(Trener, on_delete=models.CASCADE, related_name="působeni_v_klubech")
+    priradil_uzivatel = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="prirazeni_treneru_klubum",
+    )
+    zacatek_pusobeni = models.DateField()
+    konec_pusobeni = models.DateField(blank=True, null=True)
+    je_aktivni = models.BooleanField(default=True)
+    vytvoreno = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "treneri_klubu"
+        verbose_name = "Působení trenéra v klubu"
+        verbose_name_plural = "Působení trenérů v klubech"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("klub", "trener", "zacatek_pusobeni"),
+                name="uniq_trener_klub_zacatek",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(konec_pusobeni__isnull=True)
+                | models.Q(konec_pusobeni__gte=models.F("zacatek_pusobeni")),
+                name="chk_trener_pusobeni_interval",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.trener} - {self.klub}"
+
+
+class ClenstviKlubu(models.Model):
+    klub = models.ForeignKey(Klub, on_delete=models.CASCADE, related_name="clenstvi")
+    plavec = models.ForeignKey(Plavec, on_delete=models.PROTECT, related_name="clenstvi")
+    vytvoril_trener = models.ForeignKey(
+        Trener, on_delete=models.PROTECT, related_name="vytvorena_clenstvi"
+    )
+    stav = models.CharField(
+        max_length=12, choices=StavClenstvi.choices, default=StavClenstvi.AKTIVNI
+    )
+    zacatek_clenstvi = models.DateField()
+    konec_clenstvi = models.DateField(blank=True, null=True)
+    pridan_dne = models.DateTimeField(auto_now_add=True)
+    ukoncen_dne = models.DateTimeField(blank=True, null=True)
+    poznamka = models.TextField(blank=True)
+    vytvoreno = models.DateTimeField(auto_now_add=True)
+    upraveno = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "clenstvi_klubu"
+        verbose_name = "Členství klubu"
+        verbose_name_plural = "Členství klubů"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("klub", "plavec", "zacatek_clenstvi"),
+                name="uniq_clenstvi_klub_plavec_zacatek",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(konec_clenstvi__isnull=True)
+                | models.Q(konec_clenstvi__gte=models.F("zacatek_clenstvi")),
+                name="chk_clenstvi_interval",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.plavec} - {self.klub}"
 
 
 class Disciplina(models.Model):
-   
-    STYL_CHOICES = [
-        ('volný způsob', 'Volný způsob'),
-        ('prsa', 'Prsa'),
-        ('motýl', 'Motýl'),
-        ('znak', 'Znak'),
-        ('polohový závod', 'Polohový závod'),
-    ]
-    POHLAVI_CHOICES = [
-        ('M', 'Muž'),
-        ('Z', 'Žena'),
-    ]
-
-    disciplina_id = models.AutoField(primary_key=True)
-    nazev = models.CharField(max_length=100)
-    delka = models.IntegerField(validators=[MinValueValidator(1)])  # délka v metrech
-    styl = models.CharField(max_length=20, choices=STYL_CHOICES)
-    pohlavi = models.CharField(max_length=1, choices=POHLAVI_CHOICES)
+    kod = models.CharField(max_length=50, unique=True)
+    nazev = models.CharField(max_length=150)
+    styl = models.CharField(max_length=20, choices=StylPlavani.choices)
+    delka_m = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    typ = models.CharField(
+        max_length=16, choices=TypDiscipliny.choices, default=TypDiscipliny.INDIVIDUALNI
+    )
+    je_aktivni = models.BooleanField(default=True)
+    vytvoreno = models.DateTimeField(auto_now_add=True)
+    upraveno = models.DateTimeField(auto_now=True)
 
     class Meta:
-        db_table = 'disciplina'
-        verbose_name = 'Disciplína'
-        verbose_name_plural = 'Disciplíny'
-        unique_together = ('styl', 'pohlavi', 'delka')
+        db_table = "disciplina"
+        verbose_name = "Disciplína"
+        verbose_name_plural = "Disciplíny"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("styl", "delka_m", "typ"), name="uniq_disciplina_styl_delka_typ"
+            ),
+        ]
+
+    def __str__(self):
+        return self.nazev
+
+
+class VekovaKategorie(models.Model):
+    kod = models.CharField(max_length=30, unique=True)
+    nazev = models.CharField(max_length=100)
+    minimalni_vek = models.PositiveIntegerField(blank=True, null=True)
+    maximalni_vek = models.PositiveIntegerField(blank=True, null=True)
+    vytvoreno = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "vekova_kategorie"
+        verbose_name = "Věková kategorie"
+        verbose_name_plural = "Věkové kategorie"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(maximalni_vek__isnull=True)
+                | models.Q(minimalni_vek__isnull=True)
+                | models.Q(maximalni_vek__gte=models.F("minimalni_vek")),
+                name="chk_vekova_kategorie_interval",
+            ),
+        ]
 
     def __str__(self):
         return self.nazev
 
 
 class Zavod(models.Model):
-    
-    BAZEN_CHOICES = [
-        ('50', '50 metrů'),
-        ('25', '25 metrů'),
-    ]
-
-    zavod_id = models.AutoField(primary_key=True)
-    nazev = models.CharField(max_length=100)
-    datum = models.DateField(blank=True, null=True)
-    cas_zahajeni = models.TimeField(blank=True, null=True)
-    misto = models.CharField(max_length=20)
-    bazen = models.CharField(max_length=2, choices=BAZEN_CHOICES)
+    klub = models.ForeignKey(Klub, on_delete=models.CASCADE, related_name="zavody")
+    vytvoril_trener = models.ForeignKey(
+        Trener, on_delete=models.PROTECT, related_name="vytvorene_zavody"
+    )
+    nazev = models.CharField(max_length=150)
+    zacatek = models.DateTimeField()
+    konec = models.DateTimeField()
+    misto = models.CharField(max_length=200)
+    delka_bazenu_m = models.PositiveIntegerField(
+        validators=[MinValueValidator(1)]
+    )
+    popis = models.TextField(blank=True)
+    je_verejny = models.BooleanField(default=False)
+    vytvoreno = models.DateTimeField(auto_now_add=True)
+    upraveno = models.DateTimeField(auto_now=True)
 
     class Meta:
-        db_table = 'zavod'
-        verbose_name = 'Závod'
-        verbose_name_plural = 'Závody'
+        db_table = "zavod"
+        verbose_name = "Závod"
+        verbose_name_plural = "Závody"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(konec__gt=models.F("zacatek")),
+                name="chk_zavod_interval",
+            ),
+        ]
+
+    @property
+    def datum(self):
+        return self.zacatek.date()
+
+    @property
+    def cas_zahajeni(self):
+        return self.zacatek.time()
 
     def __str__(self):
         return self.nazev
 
 
 class DisciplinyZavodu(models.Model):
-   
-    discipliny_zavodu_id = models.AutoField(primary_key=True)
-    disciplina = models.ForeignKey(Disciplina, on_delete=models.CASCADE)
-    zavod = models.ForeignKey(Zavod, on_delete=models.CASCADE)
-    zacatek = models.TimeField()
+    zavod = models.ForeignKey(Zavod, on_delete=models.CASCADE, related_name="discipliny")
+    disciplina = models.ForeignKey(Disciplina, on_delete=models.PROTECT, related_name="zavody")
+    vekova_kategorie = models.ForeignKey(
+        VekovaKategorie, on_delete=models.PROTECT,
+        related_name="discipliny_zavodu",
+    )
+    kategorie_pohlavi = models.CharField(
+        max_length=12, choices=KategoriePohlavi.choices, blank=True
+    )
+    poradi = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    cislo_discipliny = models.PositiveIntegerField(blank=True, null=True)
+    planovany_zacatek = models.DateTimeField(blank=True, null=True)
 
     class Meta:
-        db_table = 'discipliny_zavodu'
-        verbose_name = 'Disciplína závodu'
-        verbose_name_plural = 'Disciplíny závodu'
-        unique_together = ('disciplina', 'zavod')
+        db_table = "discipliny_zavodu"
+        verbose_name = "Disciplína závodu"
+        verbose_name_plural = "Disciplíny závodu"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("zavod", "poradi"), name="uniq_disciplina_zavodu_poradi"
+            ),
+            models.UniqueConstraint(
+                fields=("zavod", "disciplina", "vekova_kategorie", "kategorie_pohlavi"),
+                name="uniq_disc_zavodu_kategorie",
+            ),
+        ]
+
+    @property
+    def zacatek(self):
+        return self.planovany_zacatek
 
     def __str__(self):
         return f"{self.disciplina.nazev} - {self.zavod.nazev}"
 
 
-class Vysledek(models.Model):
-    
-    vysledek_id = models.AutoField(primary_key=True)
-    zavod = models.ForeignKey(Zavod, on_delete=models.CASCADE)
-    plavec = models.ForeignKey(Plavec, on_delete=models.CASCADE)
-    disciplina = models.ForeignKey(Disciplina, on_delete=models.CASCADE)
-    umisteni = models.IntegerField(validators=[MinValueValidator(1)])
-    cas = models.IntegerField(blank=True, null=True, help_text="Čas v sekundách")
-    body = models.DecimalField(max_digits=6, decimal_places=2, blank=True, null=True)
+class CastZavodu(models.Model):
+    disciplina_zavodu = models.ForeignKey(
+        DisciplinyZavodu, on_delete=models.CASCADE, related_name="casti"
+    )
+    typ = models.CharField(max_length=12, choices=TypCastiZavodu.choices)
+    cislo = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    pocet_drah = models.PositiveIntegerField(
+        blank=True, null=True, validators=[MinValueValidator(1), MaxValueValidator(20)]
+    )
+    zacatek = models.DateTimeField(blank=True, null=True)
 
     class Meta:
-        db_table = 'vysledek'
-        verbose_name = 'Výsledek'
-        verbose_name_plural = 'Výsledky'
+        db_table = "cast_zavodu"
+        verbose_name = "Část závodu"
+        verbose_name_plural = "Části závodu"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("disciplina_zavodu", "typ", "cislo"),
+                name="uniq_cast_disciplina_typ_cislo",
+            ),
+        ]
+
+
+class Stafeta(models.Model):
+    klub = models.ForeignKey(Klub, on_delete=models.CASCADE, related_name="stafety")
+    zavod = models.ForeignKey(Zavod, on_delete=models.CASCADE, related_name="stafety")
+    vytvoril_trener = models.ForeignKey(
+        Trener, on_delete=models.PROTECT, related_name="vytvorene_stafety"
+    )
+    nazev = models.CharField(max_length=100)
+    vytvoreno = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "stafeta"
+        verbose_name = "Štafeta"
+        verbose_name_plural = "Štafety"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("zavod", "klub", "nazev"), name="uniq_stafeta_zavod_klub_nazev"
+            ),
+        ]
 
     def __str__(self):
-        return f"{self.plavec} - {self.disciplina} ({self.umisteni}. místo)"
+        return self.nazev
 
+
+class ClenStafety(models.Model):
+    stafeta = models.ForeignKey(Stafeta, on_delete=models.CASCADE, related_name="clenove")
+    plavec = models.ForeignKey(Plavec, on_delete=models.CASCADE, related_name="stafety")
+    poradi = models.PositiveIntegerField(validators=[MinValueValidator(1), MaxValueValidator(20)])
+
+    class Meta:
+        db_table = "clen_stafety"
+        verbose_name = "Člen štafety"
+        verbose_name_plural = "Členové štafety"
+        constraints = [
+            models.UniqueConstraint(fields=("stafeta", "plavec"), name="uniq_clen_stafety"),
+            models.UniqueConstraint(fields=("stafeta", "poradi"), name="uniq_poradi_stafety"),
+        ]
+
+
+class Registrace(models.Model):
+    disciplina_zavodu = models.ForeignKey(
+        DisciplinyZavodu, on_delete=models.CASCADE, related_name="registrace"
+    )
+    plavec = models.ForeignKey(
+        Plavec, on_delete=models.CASCADE, blank=True, null=True, related_name="registrace"
+    )
+    stafeta = models.ForeignKey(
+        Stafeta, on_delete=models.CASCADE, blank=True, null=True, related_name="registrace"
+    )
+    vytvoril_trener = models.ForeignKey(
+        Trener, on_delete=models.PROTECT, related_name="vytvorene_registrace"
+    )
+    stav = models.CharField(
+        max_length=16, choices=StavRegistrace.choices, default=StavRegistrace.PRIHLASEN
+    )
+    startovni_cislo = models.CharField(max_length=30, blank=True)
+    vytvoreno = models.DateTimeField(auto_now_add=True)
+    upraveno = models.DateTimeField(auto_now=True)
+    poznamka = models.TextField(blank=True)
+
+    class Meta:
+        db_table = "registrace"
+        verbose_name = "Registrace"
+        verbose_name_plural = "Registrace"
+        constraints = [
+            models.CheckConstraint(
+                condition=(models.Q(plavec__isnull=False, stafeta__isnull=True)
+                           | models.Q(plavec__isnull=True, stafeta__isnull=False)),
+                name="chk_registrace_prave_jeden_ucastnik",
+            ),
+            models.UniqueConstraint(
+                fields=("disciplina_zavodu", "plavec"), name="uniq_registrace_plavec"
+            ),
+            models.UniqueConstraint(
+                fields=("disciplina_zavodu", "stafeta"), name="uniq_registrace_stafeta"
+            ),
+        ]
+
+    def __str__(self):
+        return str(self.plavec or self.stafeta)
+
+
+class Vysledek(models.Model):
+    registrace = models.ForeignKey(
+        Registrace, on_delete=models.CASCADE, related_name="vysledky"
+    )
+    cast_zavodu = models.ForeignKey(
+        CastZavodu, on_delete=models.CASCADE, related_name="vysledky"
+    )
+    draha = models.PositiveIntegerField(
+        blank=True, null=True, validators=[MinValueValidator(1), MaxValueValidator(20)]
+    )
+    stav = models.CharField(
+        max_length=16, choices=StavVysledku.choices, default=StavVysledku.PLATNY
+    )
+    cas_setiny = models.PositiveIntegerField(blank=True, null=True)
+    umisteni = models.PositiveIntegerField(
+        blank=True, null=True, validators=[MinValueValidator(1)]
+    )
+    body = models.DecimalField(
+        max_digits=7, decimal_places=2, blank=True, null=True,
+        validators=[MinValueValidator(0), MaxValueValidator(99999)],
+    )
+    poznamka = models.TextField(blank=True)
+    zadal_trener = models.ForeignKey(
+        Trener, on_delete=models.PROTECT, related_name="zadane_vysledky"
+    )
+    je_zverejneny = models.BooleanField(default=False)
+    vytvoreno = models.DateTimeField(auto_now_add=True)
+    upraveno = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "vysledek"
+        verbose_name = "Výsledek"
+        verbose_name_plural = "Výsledky"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("registrace", "cast_zavodu"), name="uniq_vysledek_registrace_cast"
+            ),
+            models.UniqueConstraint(
+                fields=("cast_zavodu", "draha"),
+                name="uniq_draha_cast",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(stav=StavVysledku.PLATNY, cas_setiny__isnull=False)
+                    | ~models.Q(stav=StavVysledku.PLATNY)
+                ),
+                name="chk_vysledek_platny_ma_cas",
+            ),
+        ]
+
+
+class Trenink(models.Model):
+    klub = models.ForeignKey(Klub, on_delete=models.CASCADE, related_name="treninky")
+    vytvoril_trener = models.ForeignKey(
+        Trener, on_delete=models.PROTECT, related_name="vytvorene_treninky"
+    )
+    nazev = models.CharField(max_length=150)
+    zacatek = models.DateTimeField()
+    konec = models.DateTimeField()
+    misto = models.CharField(max_length=200, blank=True)
+    popis = models.TextField(blank=True)
+    plan = models.TextField(blank=True)
+    vytvoreno = models.DateTimeField(auto_now_add=True)
+    upraveno = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "trenink"
+        verbose_name = "Trénink"
+        verbose_name_plural = "Tréninky"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(konec__gt=models.F("zacatek")),
+                name="chk_trenink_interval",
+            ),
+        ]
+
+
+class Dochazka(models.Model):
+    trenink = models.ForeignKey(Trenink, on_delete=models.CASCADE, related_name="dochazka")
+    plavec = models.ForeignKey(Plavec, on_delete=models.CASCADE, related_name="dochazka")
+    stav = models.CharField(
+        max_length=12, choices=StavDochazky.choices, default=StavDochazky.PRIHLASEN
+    )
+    poznamka = models.TextField(blank=True)
+    oznacil_trener = models.ForeignKey(
+        Trener, on_delete=models.SET_NULL, blank=True, null=True, related_name="oznacena_dochazka"
+    )
+    oznaceno_dne = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        db_table = "dochazka"
+        verbose_name = "Docházka"
+        verbose_name_plural = "Docházky"
+        constraints = [
+            models.UniqueConstraint(fields=("trenink", "plavec"), name="uniq_dochazka_trenink_plavec"),
+        ]

@@ -1,11 +1,30 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.views.generic import ListView, DetailView
+from django.db import transaction
 from django.db.models import Q
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.models import User
 from django.contrib import messages
-from .models import Zavod, Plavec, Klub, Stat, Vysledek, Disciplina, DisciplinyZavodu, Trener
+from django.contrib.auth import update_session_auth_hash
+from django.utils import timezone
+
+from .forms import VytvoritPlavceForm
+from .models import (
+    ClenstviKlubu,
+    Disciplina,
+    DisciplinyZavodu,
+    Klub,
+    Plavec,
+    ProfilUctu,
+    StavClenstvi,
+    Stat,
+    Trener,
+    TreneriKlubu,
+    Vysledek,
+    Zavod,
+)
 
 # Domovská stránka
 def home(request):
@@ -259,6 +278,8 @@ def register_view(request):
 def profile_view(request):
     context = {
         'user': request.user,
+        'is_trainer': Trener.objects.filter(uzivatel=request.user).exists(),
+        'is_swimmer': Plavec.objects.filter(uzivatel=request.user).exists(),
     }
     return render(request, 'zavody/profile.html', context)
 
@@ -489,3 +510,84 @@ def add_plavec_to_klub(request):
     except Exception as e:
         messages.error(request, 'Došlo k chybě.')
         return redirect('profile')
+
+
+@login_required(login_url="login")
+def create_swimmer(request):
+    trener = Trener.objects.filter(uzivatel=request.user).first()
+    if trener is None:
+        messages.error(request, "Vytvářet účty plavců může pouze trenér.")
+        return redirect("profile")
+
+    active_club_ids = TreneriKlubu.objects.filter(
+        trener=trener,
+        je_aktivni=True,
+        konec_pusobeni__isnull=True,
+        klub__je_aktivni=True,
+    ).values("klub_id")
+    active_clubs = Klub.objects.filter(pk__in=active_club_ids)
+    if not active_clubs.exists():
+        messages.error(request, "Nemáte žádný aktivní klub, ve kterém můžete vytvořit plavce.")
+        return redirect("profile")
+
+    form = VytvoritPlavceForm(
+        request.POST or None,
+        trener=trener,
+    )
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            user = form.save(commit=False)
+            user.save()
+            ProfilUctu.objects.create(
+                uzivatel=user,
+                vytvoril_uzivatel=request.user,
+                vyzaduje_zmenu_hesla=True,
+            )
+            plavec = Plavec.objects.create(
+                uzivatel=user,
+                pohlavi=form.cleaned_data["pohlavi"],
+                rok_narozeni=form.cleaned_data["rok_narozeni"],
+            )
+            ClenstviKlubu.objects.create(
+                klub=form.cleaned_data["klub"],
+                plavec=plavec,
+                vytvoril_trener=trener,
+                stav=StavClenstvi.AKTIVNI,
+                zacatek_clenstvi=timezone.localdate(),
+            )
+
+        messages.success(
+            request,
+            f"Účet plavce {user.get_full_name()} byl vytvořen. "
+            "Předejte mu uživatelské jméno a dočasné heslo bezpečným způsobem.",
+        )
+        return redirect("create_swimmer")
+
+    return render(request, "zavody/create_swimmer.html", {"form": form})
+
+
+@login_required(login_url="login")
+def change_password(request):
+    form = PasswordChangeForm(
+        user=request.user,
+        data=request.POST or None,
+    )
+    if request.method == "POST" and form.is_valid():
+        user = form.save()
+        update_session_auth_hash(request, user)
+        ProfilUctu.objects.filter(uzivatel=user).update(
+            vyzaduje_zmenu_hesla=False,
+            upraveno=timezone.now(),
+        )
+        messages.success(request, "Heslo bylo změněno.")
+        return redirect("profile")
+
+    return render(request, "zavody/change_password.html", {"form": form})
+
+
+def registration_closed(request):
+    messages.info(
+        request,
+        "Veřejná registrace není povolena. Účet vám vytvoří administrátor nebo trenér klubu.",
+    )
+    return redirect("login")

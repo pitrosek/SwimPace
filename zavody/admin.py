@@ -1,88 +1,95 @@
 from django.contrib import admin
-from .models import Stat, Mesto, Klub, Plavec, Trener, Disciplina, Zavod, DisciplinyZavodu, Vysledek
+
+from .models import (
+    CastZavodu,
+    ClenStafety,
+    ClenstviKlubu,
+    Disciplina,
+    DisciplinyZavodu,
+    Dochazka,
+    Klub,
+    Mesto,
+    Plavec,
+    ProfilUctu,
+    Registrace,
+    Stafeta,
+    Stat,
+    Trener,
+    TreneriKlubu,
+    Trenink,
+    VekovaKategorie,
+    Vysledek,
+    Zavod,
+)
 
 
 @admin.register(Stat)
 class StatAdmin(admin.ModelAdmin):
-    list_display = ('nazev', 'hymna')
-    search_fields = ('nazev',)
+    list_display = ("kod", "nazev")
+    search_fields = ("kod", "nazev")
 
 
 @admin.register(Mesto)
 class MestoAdmin(admin.ModelAdmin):
-    list_display = ('nazev', 'stat')
-    search_fields = ('nazev',)
-    list_filter = ('stat',)
+    list_display = ("nazev", "stat")
+    list_filter = ("stat",)
+    search_fields = ("nazev",)
 
 
 @admin.register(Klub)
 class KlubAdmin(admin.ModelAdmin):
-    list_display = ('nazev', 'mesto', 'datum_zalozeni')
-    search_fields = ('nazev',)
-    list_filter = ('mesto', 'datum_zalozeni')
+    list_display = ("nazev", "mesto", "vytvoril_uzivatel", "je_aktivni", "datum_zalozeni")
+    list_filter = ("je_aktivni", "mesto__stat")
+    search_fields = ("nazev", "mesto__nazev")
 
 
 @admin.register(Plavec)
 class PlavecAdmin(admin.ModelAdmin):
-    list_display = ('jmeno', 'prijmeni', 'rocnik', 'pohlavi', 'klub', 'stat')
-    search_fields = ('jmeno', 'prijmeni')
-    list_filter = ('pohlavi', 'klub', 'stat')
-    fieldsets = (
-        ('Osobní údaje', {
-            'fields': ('jmeno', 'prijmeni', 'rocnik', 'pohlavi', 'foto')
-        }),
-        ('Fyzické parametry', {
-            'fields': ('vaha', 'vyska')
-        }),
-        ('Členství', {
-            'fields': ('klub', 'stat')
-        }),
-    )
+    list_display = ("uzivatel", "pohlavi", "rok_narozeni", "stat")
+    list_filter = ("pohlavi", "stat")
+    search_fields = ("uzivatel__username", "uzivatel__first_name", "uzivatel__last_name")
 
 
 @admin.register(Trener)
 class TrenerAdmin(admin.ModelAdmin):
-    list_display = ('jmeno', 'prijmeni', 'klub', 'stat')
-    search_fields = ('jmeno', 'prijmeni')
-    list_filter = ('klub', 'stat')
-    filter_horizontal = ('plavci',)
-    fieldsets = (
-        ('Osobní údaje', {
-            'fields': ('jmeno', 'prijmeni', 'pohlavi', 'foto')
-        }),
-        ('Členství', {
-            'fields': ('klub', 'stat')
-        }),
-        ('Svěřenci', {
-            'fields': ('plavci',)
-        }),
-    )
+    list_display = ("uzivatel", "pohlavi", "stat")
+    list_filter = ("pohlavi", "stat")
+    search_fields = ("uzivatel__username", "uzivatel__first_name", "uzivatel__last_name")
+
+
+@admin.register(TreneriKlubu)
+class TreneriKlubuAdmin(admin.ModelAdmin):
+    list_display = ("trener", "klub", "priradil_uzivatel", "zacatek_pusobeni", "konec_pusobeni", "je_aktivni")
+    list_filter = ("je_aktivni", "klub")
+    search_fields = ("trener__uzivatel__username", "klub__nazev")
+
+
+admin.site.register(ClenstviKlubu)
+admin.site.register(ProfilUctu)
 
 
 @admin.register(Disciplina)
 class DisciplinaAdmin(admin.ModelAdmin):
-    list_display = ('nazev', 'delka', 'styl', 'pohlavi')
-    search_fields = ('nazev',)
-    list_filter = ('styl', 'pohlavi', 'delka')
+    list_display = ("kod", "nazev", "styl", "delka_m", "typ", "je_aktivni")
+    list_filter = ("styl", "typ", "je_aktivni")
+    search_fields = ("kod", "nazev")
+
+
+admin.site.register(VekovaKategorie)
 
 
 @admin.register(Zavod)
 class ZavodAdmin(admin.ModelAdmin):
-    list_display = ('nazev', 'datum', 'cas_zahajeni', 'misto', 'bazen')
-    search_fields = ('nazev', 'misto')
-    list_filter = ('datum', 'bazen')
+    list_display = ("nazev", "klub", "zacatek", "konec", "misto", "je_verejny")
+    list_filter = ("je_verejny", "klub")
+    search_fields = ("nazev", "misto", "klub__nazev")
 
 
-@admin.register(DisciplinyZavodu)
-class DisciplinyZavoduAdmin(admin.ModelAdmin):
-    list_display = ('disciplina', 'zavod', 'zacatek')
-    search_fields = ('disciplina__nazev', 'zavod__nazev')
-    list_filter = ('zavod', 'zacatek')
-
-
-@admin.register(Vysledek)
-class VysledekAdmin(admin.ModelAdmin):
-    list_display = ('plavec', 'zavod', 'disciplina', 'umisteni', 'body')
-    search_fields = ('plavec__jmeno', 'plavec__prijmeni', 'zavod__nazev')
-    list_filter = ('zavod', 'disciplina', 'umisteni')
-
+admin.site.register(DisciplinyZavodu)
+admin.site.register(CastZavodu)
+admin.site.register(Stafeta)
+admin.site.register(ClenStafety)
+admin.site.register(Registrace)
+admin.site.register(Vysledek)
+admin.site.register(Trenink)
+admin.site.register(Dochazka)
