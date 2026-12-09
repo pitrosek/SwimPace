@@ -39,5 +39,7 @@ urlpatterns = [
     path('register/', views.registration_closed, name='register'),
     path('trener/plavci/novy/', views.create_swimmer, name='create_swimmer'),
     path('ucet/zmena-hesla/', views.change_password, name='change_password'),
+    path('sprava/', views.admin_management, name='admin_management'),
     path('profile/', views.profile_view, name='profile'),
+    path('trener/prehled/', views.coach_dashboard, name='coach_dashboard'),
 ]

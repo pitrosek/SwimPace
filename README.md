@@ -17,7 +17,8 @@ Cílem je vytvořit přehledný systém, kde:
 - trenéři přihlašují své svěřence na závody a po skončení zadávají skutečné výsledky,
 - plavci vidí své závody, časy, umístění, body a osobní rekordy,
 - každý uživatel vidí pouze části aplikace odpovídající jeho účtu a klubovým vazbám,
-- součástí bude docházka a statistiky plavců (výsledky, body FINA).
+- součástí bude plánování tréninků a statistiky plavců (výsledky, body FINA).
+  Evidence docházky je zatím odložená do budoucího rozšíření.
 
 Aplikace **negeneruje náhodné výsledky** – trenér po skončení závodu zadává skutečné časy, umístění a body.
 
@@ -140,10 +141,14 @@ Při vytvoření účtu plavce trenér nastaví dočasné heslo. V rámci jedné
 transakce vznikne uživatelský účet, profil plavce a aktivní členství v
 zvoleném klubu. Plavec musí při prvním přihlášení dočasné heslo změnit, než
 bude pokračovat do aplikace. Trenér vidí ve formuláři pouze své aktivní kluby.
+Požadavky na dočasné heslo i validační chyby se zobrazují česky. Profil uživatele
+zobrazuje jeho klubová členství a působení trenéra.
 
 Předání uživatelského jména a dočasného hesla plavci probíhá mimo aplikaci;
-hesla se neposílají e-mailem. Administrátor vytváří klub, uživatelský účet
-trenéra, profil trenéra a jeho přiřazení ke klubu přes Django administraci.
+hesla se neposílají e-mailem. Superuživatelům je dostupná vlastní stránka
+**Správa aplikace** (`/sprava/`), která umožňuje založit klub, vytvořit
+trenérský účet a přiřadit trenéra ke klubu. Přihlašovací údaje trenéra se
+předávají mimo aplikaci.
 
 Členství je samostatný model `ClenstviKlubu`, aby se zachovala historie
 působení plavce v klubech. Aktuální model eviduje aktivní a ukončené členství.
@@ -290,13 +295,13 @@ postupně nahrazovat; kompletní nové dashboardy zatím nejsou hotové.
 ### Trenér
 Vidí pouze kluby, ve kterých má aktivní působení: přehled klubu, trenéry,
 plavce a členství, závody rozdělené na nadcházející / probíhající / ukončené,
-vytváření závodů, přihlašování plavců, **hromadné zadávání výsledků v
-tabulce** a klubové statistiky.
+plánování tréninků, vytváření závodů, přihlašování plavců, **hromadné zadávání
+výsledků v tabulce** a klubové statistiky.
 
 ### Plavec
 Vidí své osobní údaje, aktivní i historická členství, závody, výsledky,
-historii časů podle disciplín, **osobní rekordy**, umístění a body. Docházku
-na tréninky lze přidat do plaveckého přehledu.
+historii časů podle disciplín, **osobní rekordy**, umístění a body a plán
+tréninků ve svých klubech.
 
 ### Administrátor
 Spravuje kluby a účty trenérů, přiřazuje trenéry ke klubům a má přístup k
@@ -304,9 +309,13 @@ celému systému.
 
 ---
 
-## 🏋️‍♂️ Tréninky *(plánovaná funkce)*
+## 🏋️‍♂️ Tréninky
 
-Trenér vytvoří trénink s místem (bazén), popisem, plánem (série, vzdálenosti) a datem a časem. Plavci se na něj přihlásí a vzniká docházka.
+Plánování tréninků patří do hlavního rozsahu aplikace. Trenér bude moci ve
+svém klubu vytvořit a upravovat trénink s místem (například bazénem), datem a
+časem, popisem a plánem tréninkových sérií a vzdáleností. Trenér i plavci
+uvidí plánované tréninky v rámci svých klubových oprávnění. Evidence docházky
+se v této fázi nezavádí.
 
 ---
 
@@ -349,12 +358,20 @@ Trenér vytvoří trénink s místem (bazén), popisem, plánem (série, vzdále
 - projekt lze spustit přes Docker Compose s Django a MariaDB,
 - základní soukromý tok vytvoření účtu plavce trenérem a vynucení změny
   dočasného hesla má testy.
+- superuživatel má vlastní stránku pro vytvoření klubu, trenérského účtu a
+  přiřazení trenéra ke klubu.
+- trenér má úvodní přehled s počtem aktivních klubů a aktivních plavců v každém
+  přiřazeném klubu; domovská stránka ho směruje na tento přehled.
 
 **Aktuální stav aplikace:** původní stránky a část původní logiky jsou stále
-prototyp. Nové dashboardy, klubová izolace napříč všemi pohledy, závodní
-workflow a kompletní nové UI je potřeba implementovat a testovat. Nová aplikační
-logika zatím nebyla samostatně ověřena proti MariaDB; automatické testy běží na
-SQLite.
+prototyp. Dokud nebudou nahrazeny, staré seznamy a akce jsou dostupné pouze
+superuživateli; běžné účty používají nové role-specific stránky. Oddělené
+dashboardy jsou rozpracované: administrátor má správu aplikace a trenérský
+přehled; nový plavecký dashboard a úplná náhrada prototypových stránek ještě
+čekají. Klubovou izolaci napříč všemi novými pohledy, závodní workflow a
+kompletní nové UI je potřeba dále implementovat a testovat.
+Nová aplikační logika zatím nebyla samostatně ověřena proti MariaDB; automatické
+testy běží na SQLite.
 
 ---
 
@@ -364,22 +381,22 @@ SQLite.
 - [x] 2. Připravit MariaDB, Docker Compose a aplikovat databázové migrace
 - [x] 3. Připravit model klubů, trenérských působení, členství a závodních dat
 - [x] 4. Vytvořit základní soukromý tok založení účtu plavce trenérem
-- [ ] 5. Dokončit administrátorskou správu klubů, účtů trenérů a přiřazení
+- [x] 5. Připravit administrátorskou stránku pro kluby, účty trenérů a přiřazení
 - [ ] 6. Nahradit prototyp novými oddělenými dashboardy
 - [ ] 7. Vynutit a otestovat izolaci dat mezi kluby ve všech pohledech
 - [ ] 8. Připravit katalog disciplín a formulář vytvoření závodu
 - [ ] 9. Přidat přihlašování plavců a sestavování štafet
 - [ ] 10. Přidat výsledky podle částí závodu a pravidla jejich zadávání
-- [ ] 11. Vytvořit dashboard plavce, historii výkonů a osobní rekordy
-- [ ] 12. Doplnit testy oprávnění, klubových intervalů a závodního workflow
-- [ ] 13. Dokončit validace, přístupnost a responzivní UI
-- [ ] 14. Vyhodnotit OAuth a další způsoby přihlašování
+- [ ] 11. Přidat plánování tréninků, jejich obsahu a klubového rozvrhu
+- [ ] 12. Vytvořit dashboard plavce, historii výkonů a osobní rekordy
+- [ ] 13. Doplnit testy oprávnění, klubových intervalů a závodního workflow
+- [ ] 14. Dokončit validace, přístupnost a responzivní UI
 - [ ] 15. Připravit produkční konfiguraci a nasazení
 
 ### 🚀 Budoucí rozšíření
 
 - pozvánky plavcům (pokud nahradí nebo doplní vytváření účtů trenérem),
-- tréninky a docházka
+- evidence docházky na trénincích
 - notifikace
 - chat mezi trenérem a plavcem
 
@@ -413,6 +430,7 @@ SwimPace/
     └── templates/
         ├── base.html
         └── zavody/
+            ├── admin_management.html
             ├── create_swimmer.html
             └── change_password.html
 ```

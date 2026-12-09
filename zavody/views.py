@@ -1,16 +1,23 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.views.generic import ListView, DetailView
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.models import User
 from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth.decorators import user_passes_test
+from django.db.models import Prefetch
 from django.utils import timezone
 
-from .forms import VytvoritPlavceForm
+from .forms import (
+    PriraditTreneraForm,
+    VytvoritKlubForm,
+    VytvoritPlavceForm,
+    VytvoritTreneraForm,
+)
 from .models import (
     ClenstviKlubu,
     Disciplina,
@@ -26,24 +33,24 @@ from .models import (
     Zavod,
 )
 
+superuser_required = user_passes_test(
+    lambda user: user.is_superuser,
+    login_url="login",
+)
+
+
 # Domovská stránka
 def home(request):
-    zavody = Zavod.objects.all().order_by('-datum')[:6]
-    plavci_count = Plavec.objects.count()
-    kluby_count = Klub.objects.count()
-    zavody_count = Zavod.objects.count()
-    stavy_count = Stat.objects.count()
-    
-    context = {
-        'zavody': zavody,
-        'plavci_count': plavci_count,
-        'kluby_count': kluby_count,
-        'zavody_count': zavody_count,
-        'stavy_count': stavy_count,
-    }
-    return render(request, 'zavody/home.html', context)
+    if not request.user.is_authenticated:
+        return redirect("login")
+    if request.user.is_superuser:
+        return redirect("admin_management")
+    if Trener.objects.filter(uzivatel=request.user).exists():
+        return redirect("coach_dashboard")
+    return redirect("profile")
 
 # Seznam všech závodů
+@superuser_required
 def zavody_list(request):
     from datetime import datetime
     today = datetime.now().date()
@@ -68,6 +75,7 @@ def zavody_list(request):
     return render(request, 'zavody/zavody_list.html', context)
 
 # Detail závodu
+@superuser_required
 def zavod_detail(request, pk):
     from datetime import datetime
     zavod = get_object_or_404(Zavod, zavod_id=pk)
@@ -102,6 +110,7 @@ def zavod_detail(request, pk):
     return render(request, 'zavody/zavod_detail.html', context)
 
 # Seznam všech plavců
+@superuser_required
 def plavci_list(request):
     plavci = Plavec.objects.all().select_related('klub', 'stat')
     
@@ -129,6 +138,7 @@ def plavci_list(request):
     return render(request, 'zavody/plavci_list.html', context)
 
 # Detail plavce
+@superuser_required
 def plavec_detail(request, pk):
     plavec = get_object_or_404(Plavec, plavec_id=pk)
     vysledky = Vysledek.objects.filter(plavec=plavec).select_related('zavod', 'disciplina')
@@ -142,6 +152,7 @@ def plavec_detail(request, pk):
     return render(request, 'zavody/plavec_detail.html', context)
 
 # Seznam klubů
+@superuser_required
 def kluby_list(request):
     kluby = Klub.objects.all().select_related('mesto', 'mesto__stat').annotate()
     
@@ -153,6 +164,7 @@ def kluby_list(request):
     return render(request, 'zavody/kluby_list.html', context)
 
 # Detail klubu
+@superuser_required
 def klub_detail(request, pk):
     klub = get_object_or_404(Klub, klub_id=pk)
     plavci = Plavec.objects.filter(klub=klub)
@@ -166,12 +178,14 @@ def klub_detail(request, pk):
     return render(request, 'zavody/klub_detail.html', context)
 
 # Seznam zemí
+@superuser_required
 def stat_list(request):
     stavy = Stat.objects.all()
     context = {'stavy': stavy}
     return render(request, 'zavody/stat_list.html', context)
 
 # Detail země
+@superuser_required
 def stat_detail(request, pk):
     stat = get_object_or_404(Stat, stat_id=pk)
     mesta = stat.mesto_set.all()
@@ -194,7 +208,9 @@ def login_view(request):
         if user is not None:
             login(request, user)
             messages.success(request, f'Vítejte, {user.first_name or user.username}!')
-            return redirect('home')
+            if user.is_superuser:
+                return redirect("admin_management")
+            return redirect("profile")
         else:
             messages.error(request, 'Nesprávné uživatelské jméno nebo heslo.')
     
@@ -276,14 +292,106 @@ def register_view(request):
 # Profil přihlášeného uživatele
 @login_required(login_url='login')
 def profile_view(request):
+    profile_clubs = (
+        Klub.objects.filter(
+            Q(
+                clenstvi__plavec__uzivatel=request.user,
+                clenstvi__stav=StavClenstvi.AKTIVNI,
+            )
+            | Q(
+                působeni_treneru__trener__uzivatel=request.user,
+                působeni_treneru__je_aktivni=True,
+                působeni_treneru__konec_pusobeni__isnull=True,
+            ),
+            je_aktivni=True,
+        )
+        .select_related("mesto__stat")
+        .prefetch_related(
+            Prefetch(
+                "clenstvi",
+                queryset=ClenstviKlubu.objects.filter(
+                    stav=StavClenstvi.AKTIVNI,
+                )
+                .select_related("plavec__uzivatel")
+                .order_by(
+                    "plavec__uzivatel__last_name",
+                    "plavec__uzivatel__first_name",
+                ),
+                to_attr="aktivni_clenstvi",
+            )
+        )
+        .distinct()
+        .order_by("nazev")
+    )
     context = {
         'user': request.user,
         'is_trainer': Trener.objects.filter(uzivatel=request.user).exists(),
         'is_swimmer': Plavec.objects.filter(uzivatel=request.user).exists(),
+        'swimmer_memberships': (
+            ClenstviKlubu.objects.filter(plavec__uzivatel=request.user)
+            .select_related("klub__mesto__stat")
+            .order_by("-zacatek_clenstvi")
+        ),
+        'trainer_assignments': (
+            TreneriKlubu.objects.filter(trener__uzivatel=request.user)
+            .select_related("klub__mesto__stat")
+            .order_by("-zacatek_pusobeni")
+        ),
+        'trainer_swimmers': (
+            ClenstviKlubu.objects.filter(
+                klub_id__in=TreneriKlubu.objects.filter(
+                    trener__uzivatel=request.user,
+                    je_aktivni=True,
+                    konec_pusobeni__isnull=True,
+                    klub__je_aktivni=True,
+                ).values("klub_id"),
+                stav=StavClenstvi.AKTIVNI,
+            )
+            .select_related("plavec__uzivatel", "klub")
+            .order_by("klub__nazev", "plavec__uzivatel__last_name", "plavec__uzivatel__first_name")
+        ),
+        'profile_clubs': profile_clubs,
     }
     return render(request, 'zavody/profile.html', context)
 
+
+@login_required(login_url="login")
+def coach_dashboard(request):
+    if request.user.is_superuser:
+        return redirect("admin_management")
+    if not Trener.objects.filter(uzivatel=request.user).exists():
+        return redirect("profile")
+
+    active_assignments = TreneriKlubu.objects.filter(
+        trener__uzivatel=request.user,
+        je_aktivni=True,
+        konec_pusobeni__isnull=True,
+        klub__je_aktivni=True,
+    )
+    clubs = (
+        Klub.objects.filter(pk__in=active_assignments.values("klub_id"))
+        .select_related("mesto__stat")
+        .annotate(
+            active_swimmer_count=Count(
+                "clenstvi",
+                filter=Q(clenstvi__stav=StavClenstvi.AKTIVNI),
+                distinct=True,
+            )
+        )
+        .order_by("nazev")
+    )
+    return render(
+        request,
+        "zavody/coach_dashboard.html",
+        {
+            "clubs": clubs,
+            "active_club_count": clubs.count(),
+        },
+    )
+
+
 # Seznam trenérů
+@superuser_required
 def treneri_list(request):
     treneri = Trener.objects.all().select_related('klub', 'stat')
     
@@ -306,6 +414,7 @@ def treneri_list(request):
     return render(request, 'zavody/treneri_list.html', context)
 
 # Detail trenéra
+@superuser_required
 def trener_detail(request, pk):
     trener = get_object_or_404(Trener, trener_id=pk)
     plavci = trener.plavci.all()
@@ -317,6 +426,7 @@ def trener_detail(request, pk):
     return render(request, 'zavody/trener_detail.html', context)
 
 # Přidání svěřence trenérem
+@superuser_required
 @login_required(login_url='login')
 def add_sverenek(request):
     # Zkontroluj, zda je uživatel trenér
@@ -365,6 +475,7 @@ def add_sverenek(request):
 
 
 # Zápis plavců trenéra na závody
+@superuser_required
 @login_required(login_url='login')
 def zapsat_plavce_na_zavod(request):
     """Stránka pro zápis vlastních plavců na závody"""
@@ -459,6 +570,7 @@ def zapsat_plavce_na_zavod(request):
         return redirect('profile')
 
 # Přidání plavce do klubu trenérem
+@superuser_required
 @login_required
 def add_plavec_to_klub(request):
     if request.user.profile.role != 'trener':
@@ -591,3 +703,65 @@ def registration_closed(request):
         "Veřejná registrace není povolena. Účet vám vytvoří administrátor nebo trenér klubu.",
     )
     return redirect("login")
+
+
+@login_required(login_url="login")
+@user_passes_test(lambda user: user.is_superuser, login_url="profile")
+def admin_management(request):
+    form_classes = {
+        "create_club": VytvoritKlubForm,
+        "create_trainer": VytvoritTreneraForm,
+        "assign_trainer": PriraditTreneraForm,
+    }
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        form_class = form_classes.get(action)
+        if form_class is None:
+            messages.error(request, "Neznámá administrátorská akce.")
+            return redirect("admin_management")
+
+        form = form_class(request.POST)
+        if form.is_valid():
+            if action == "create_club":
+                club = form.save(creator=request.user)
+                messages.success(request, f"Klub {club.nazev} byl vytvořen.")
+            elif action == "create_trainer":
+                trainer = form.save(creator=request.user)
+                messages.success(
+                    request,
+                    f"Účet trenéra {trainer} byl vytvořen. "
+                    "Předejte mu uživatelské jméno a dočasné heslo bezpečným způsobem.",
+                )
+            else:
+                assignment = form.save(assigned_by=request.user)
+                messages.success(
+                    request,
+                    f"Trenér {assignment.trener} byl přiřazen ke klubu {assignment.klub}.",
+                )
+            return redirect("admin_management")
+
+        forms = {
+            key: form if key == action else form_type()
+            for key, form_type in form_classes.items()
+        }
+    else:
+        forms = {key: form_type() for key, form_type in form_classes.items()}
+
+    clubs = Klub.objects.select_related("mesto__stat").order_by("nazev")
+    assignments = (
+        TreneriKlubu.objects.filter(je_aktivni=True, konec_pusobeni__isnull=True)
+        .select_related("trener__uzivatel", "klub")
+        .order_by("klub__nazev", "trener__uzivatel__last_name")
+    )
+    return render(
+        request,
+        "zavody/admin_management.html",
+        {
+            "club_form": forms["create_club"],
+            "trainer_form": forms["create_trainer"],
+            "assignment_form": forms["assign_trainer"],
+            "clubs": clubs,
+            "assignments": assignments,
+        },
+    )

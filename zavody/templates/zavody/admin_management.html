@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+
+{% block title %}Správa klubů a trenérů - SwimPace{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="detail-header">
+        <h1><i class="bi bi-gear"></i> Správa aplikace</h1>
+        <p class="mb-0">Kluby, trenérské účty a přiřazení trenérů ke klubům</p>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header">Vytvořit klub</div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="create_club">
+                        {{ club_form.as_p }}
+                        <button type="submit" class="btn btn-primary">Vytvořit klub</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header">Vytvořit účet trenéra</div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="create_trainer">
+                        {{ trainer_form.as_p }}
+                        <p class="small text-muted">Trenér si při prvním přihlášení změní dočasné heslo.</p>
+                        <button type="submit" class="btn btn-primary">Vytvořit trenéra</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header">Přiřadit trenéra ke klubu</div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="assign_trainer">
+                        {{ assignment_form.as_p }}
+                        <button type="submit" class="btn btn-primary">Přiřadit trenéra</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header">Aktivní působení trenérů</div>
+                <div class="card-body">
+                    {% if assignments %}
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr><th>Trenér</th><th>Klub</th><th>Od</th></tr>
+                            </thead>
+                            <tbody>
+                                {% for assignment in assignments %}
+                                <tr>
+                                    <td>{{ assignment.trener }}</td>
+                                    <td>{{ assignment.klub.nazev }}</td>
+                                    <td>{{ assignment.zacatek_pusobeni|date:"d.m.Y" }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted mb-0">Zatím nejsou přiřazeni žádní trenéři.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header">Kluby</div>
+        <div class="card-body">
+            {% if clubs %}
+            <div class="table-responsive">
+                <table class="table table-sm">
+                    <thead>
+                        <tr><th>Název</th><th>Město</th><th>Stát</th><th>Stav</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for club in clubs %}
+                        <tr>
+                            <td>{{ club.nazev }}</td>
+                            <td>{{ club.mesto.nazev }}</td>
+                            <td>{{ club.mesto.stat.nazev }}</td>
+                            <td>{% if club.je_aktivni %}Aktivní{% else %}Neaktivní{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted mb-0">Zatím nebyly vytvořeny žádné kluby.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

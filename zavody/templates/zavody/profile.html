@@ -44,6 +44,130 @@
                                 <span style="color: var(--primary-color); font-weight: 600;">{{ user.email }}</span>
                             </div>
                         </div>
+
+                        <div class="card mt-3">
+                            <div class="card-header">
+                                <i class="bi bi-building"></i> Kluby
+                            </div>
+                            <div class="card-body">
+                                {% if swimmer_memberships %}
+                                <h2 class="h6">Členství jako plavec</h2>
+                                <div class="table-responsive mb-3">
+                                    <table class="table table-sm">
+                                        <thead>
+                                            <tr>
+                                                <th>Klub</th>
+                                                <th>Město</th>
+                                                <th>Stav členství</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for membership in swimmer_memberships %}
+                                            <tr>
+                                                <td>
+                                                    {% if membership.stav == "aktivni" and membership.klub.je_aktivni %}
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-link p-0 text-start"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#klub-modal-{{ membership.klub.pk }}"
+                                                    >{{ membership.klub.nazev }}</button>
+                                                    {% else %}
+                                                    {{ membership.klub.nazev }}
+                                                    {% endif %}
+                                                </td>
+                                                <td>{{ membership.klub.mesto.nazev }}</td>
+                                                <td>{{ membership.get_stav_display }}</td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                {% endif %}
+
+                                {% if trainer_assignments %}
+                                <h2 class="h6">Působení jako trenér</h2>
+                                <div class="table-responsive">
+                                    <table class="table table-sm mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th>Klub</th>
+                                                <th>Město</th>
+                                                <th>Stav působení</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for assignment in trainer_assignments %}
+                                            <tr>
+                                                <td>
+                                                    {% if assignment.je_aktivni and not assignment.konec_pusobeni and assignment.klub.je_aktivni %}
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-link p-0 text-start"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#klub-modal-{{ assignment.klub.pk }}"
+                                                    >{{ assignment.klub.nazev }}</button>
+                                                    {% else %}
+                                                    {{ assignment.klub.nazev }}
+                                                    {% endif %}
+                                                </td>
+                                                <td>{{ assignment.klub.mesto.nazev }}</td>
+                                                <td>
+                                                    {% if assignment.je_aktivni and not assignment.konec_pusobeni %}
+                                                        Aktivní
+                                                    {% else %}
+                                                        Ukončené
+                                                    {% endif %}
+                                                </td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                {% endif %}
+
+                                {% if is_trainer %}
+                                <h2 class="h6 mt-3">Svěřenci</h2>
+                                {% if trainer_swimmers %}
+                                <div class="table-responsive">
+                                    <table class="table table-sm mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th>Plavec</th>
+                                                <th>Klub</th>
+                                                <th>Rok narození</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for membership in trainer_swimmers %}
+                                            <tr>
+                                                <td>
+                                                    {{ membership.plavec.uzivatel.get_full_name|default:membership.plavec.uzivatel.username }}
+                                                </td>
+                                                <td>
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-link p-0 text-start"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#klub-modal-{{ membership.klub.pk }}"
+                                                    >{{ membership.klub.nazev }}</button>
+                                                </td>
+                                                <td>{{ membership.plavec.rok_narozeni }}</td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                {% else %}
+                                <p class="text-muted mb-0">Ve vašich aktivních klubech zatím nemáte žádné aktivní svěřence.</p>
+                                {% endif %}
+                                {% endif %}
+
+                                {% if not swimmer_memberships and not trainer_assignments and not is_trainer %}
+                                <p class="text-muted mb-0">Zatím nemáte přiřazený žádný klub.</p>
+                                {% endif %}
+                            </div>
+                        </div>
                     </div>
 
                     <div class="row mb-3">
@@ -105,6 +229,11 @@
                     <a href="{% url 'change_password' %}" class="btn btn-outline-primary w-100 mb-2">
                         <i class="bi bi-key"></i> Změnit heslo
                     </a>
+                    {% if user.is_superuser %}
+                    <a href="{% url 'admin_management' %}" class="btn btn-outline-dark w-100 mb-2">
+                        <i class="bi bi-gear"></i> Správa klubů a trenérů
+                    </a>
+                    {% endif %}
                     <a href="{% url 'logout' %}" class="btn btn-danger w-100">
                         <i class="bi bi-box-arrow-right"></i> Odhlásit se
                     </a>
@@ -124,4 +253,51 @@
         </div>
     </div>
 </div>
+
+{% for club in profile_clubs %}
+<div class="modal fade" id="klub-modal-{{ club.pk }}" tabindex="-1" aria-labelledby="klub-modal-title-{{ club.pk }}" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="klub-modal-title-{{ club.pk }}">{{ club.nazev }}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zavřít"></button>
+            </div>
+            <div class="modal-body">
+                <dl class="row">
+                    <dt class="col-sm-4">Klub</dt>
+                    <dd class="col-sm-8">{{ club.nazev }}</dd>
+                    <dt class="col-sm-4">Datum založení</dt>
+                    <dd class="col-sm-8">{{ club.datum_zalozeni|date:"d.m.Y"|default:"Neuvedeno" }}</dd>
+                    <dt class="col-sm-4">Popis</dt>
+                    <dd class="col-sm-8">{{ club.popis|default:"Popis není uveden."|linebreaksbr }}</dd>
+                </dl>
+
+                <h3 class="h6 mt-4">Plavci v klubu</h3>
+                {% if club.aktivni_clenstvi %}
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Jméno</th>
+                                <th>Rok narození</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for membership in club.aktivni_clenstvi %}
+                            <tr>
+                                <td>{{ membership.plavec.uzivatel.get_full_name|default:membership.plavec.uzivatel.username }}</td>
+                                <td>{{ membership.plavec.rok_narozeni }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted mb-0">Klub zatím nemá žádné aktivní plavce.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
 {% endblock %}
