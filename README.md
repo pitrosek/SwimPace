@@ -17,8 +17,8 @@ Cílem je vytvořit přehledný systém, kde:
 - trenéři přihlašují své svěřence na závody a po skončení zadávají skutečné výsledky,
 - plavci vidí své závody, časy, umístění, body a osobní rekordy,
 - každý uživatel vidí pouze části aplikace odpovídající jeho účtu a klubovým vazbám,
-- součástí bude plánování tréninků a statistiky plavců (výsledky, body FINA).
-  Evidence docházky je zatím odložená do budoucího rozšíření.
+- součástí je plánování tréninků, předběžné odpovědi plavců, skutečná docházka
+  a statistiky závodních výsledků.
 
 Aplikace **negeneruje náhodné výsledky** – trenér po skončení závodu zadává skutečné časy, umístění a body.
 
@@ -144,6 +144,16 @@ bude pokračovat do aplikace. Trenér vidí ve formuláři pouze své aktivní k
 Požadavky na dočasné heslo i validační chyby se zobrazují česky. Profil uživatele
 zobrazuje jeho klubová členství a působení trenéra.
 
+Trenér může také nahrát CSV se sloupci
+`jmeno;prijmeni;rok_narozeni;pohlavi` a volitelnými sloupci
+`uzivatelske_jmeno;email`. Import podporuje UTF-8, čárku nebo středník a
+nejvýše 500 řádků. Před vytvořením účtů se zobrazí náhled a chyby jednotlivých
+řádků; platné řádky lze vytvořit i tehdy, když jiné řádky obsahují chyby.
+Uživatelská jména lze zadat nebo se vytvoří automaticky. Po potvrzení se
+jednorázově stáhne CSV s uživatelskými jmény a náhodnými dočasnými hesly.
+Náhled je svázán s trenérským účtem a aktivním klubovým oprávněním a vyprší
+po 15 minutách. Hesla se neukládají do náhledu ani neposílají e-mailem.
+
 Předání uživatelského jména a dočasného hesla plavci probíhá mimo aplikaci;
 hesla se neposílají e-mailem. Superuživatelům je dostupná vlastní stránka
 **Správa aplikace** (`/sprava/`), která umožňuje založit klub, vytvořit
@@ -191,7 +201,9 @@ Stav se určuje **automaticky podle data a času**, neukládá se ručně:
 
 ## 🏊 Disciplíny
 
-Databáze obsahuje **katalog všech závodních disciplín**. Trenér je při vytváření závodu nevytváří znovu, pouze vybere, které se v daném závodě plavou.
+Databáze obsahuje **katalog závodních disciplín**. Administrátor spravuje
+katalog v administraci; trenér při vytváření závodu disciplíny nevytváří znovu,
+ale vybírá je z aktivních položek katalogu.
 
 - **Individuální:** 50 / 100 / 200 / 400 / 800 / 1500 m volný způsob, 50 / 100 / 200 m znak, prsa a motýlek, 200 / 400 m polohový závod
 - **Štafety:** 4 × 50 m a 4 × 100 m volný způsob, polohové štafety, mužské / ženské / smíšené
@@ -220,7 +232,21 @@ Každá disciplína závodu může mít jednu nebo více částí přes `CastZav
 rozplavbu, semifinále nebo finále. Tím lze zaznamenat výsledek plavce nebo
 štafety v jednotlivých částech závodu.
 
-Ve formuláři závodu bude: výběr jednotlivých disciplín, **Vybrat vše**, **Zrušit vše**, **Vybrat individuální**, **Vybrat štafety**.
+Formulář závodu umožňuje vybrat disciplínu, věkovou kategorii, pohlavní
+kategorii a pořadí; další řádky lze přidávat podle potřeby.
+
+Počáteční katalog obsahuje 17 individuálních disciplín uvedených výše; štafety
+zatím záměrně vynecháváme. Věkové kategorie jsou předvyplněné včetně hranic:
+10 let, mladší žactvo 11–12, starší žactvo 13–14, mladší junioři 15–16,
+starší junioři 17–18, dospělí/open od 19 let a masters po pětiletých skupinách
+od 25 let. Věk se při přihlášení posuzuje podle kalendářního roku závodu. Jde
+o výchozí katalog; konkrétní soutěž může mít kategorie upravené svým rozpisem.
+Věk masters se překrývá s kategorií dospělých/open, protože organizátor volí
+kategorii konkrétního závodu.
+
+Po vytvoření závodu může trenér před jeho začátkem přihlašovat plavce do jeho
+disciplín. Kontroluje se aktivní členství ve správném klubu a věková i pohlavní
+kategorie.
 
 ---
 
@@ -278,6 +304,8 @@ erDiagram
     ZAVOD ||--o{ STAFETA : používá
     USER ||--o| PROFIL_UCTU : má
     KLUB ||--o{ TRENINK : pořádá
+    TRENINK ||--o{ ODPOVED_UCASTI_TRENINKU : eviduje_odpovedi
+    PLAVEC ||--o{ ODPOVED_UCASTI_TRENINKU : odpovida
     TRENINK ||--o{ DOCHAZKA : eviduje
     PLAVEC ||--o{ DOCHAZKA : má
 ```
@@ -294,14 +322,17 @@ postupně nahrazovat; kompletní nové dashboardy zatím nejsou hotové.
 
 ### Trenér
 Vidí pouze kluby, ve kterých má aktivní působení: přehled klubu, trenéry,
-plavce a členství, závody rozdělené na nadcházející / probíhající / ukončené,
-plánování tréninků, vytváření závodů, přihlašování plavců, **hromadné zadávání
-výsledků v tabulce** a klubové statistiky.
+plavce a členství. Může plánovat závody a tréninky ve svých aktivních klubech
+a vidí jejich nadcházející termíny v dashboardu. Po otevření detailu tréninku
+vidí plavce rozdělené na ty, kteří přijdou, nepřijdou a zatím neodpověděli.
 
 ### Plavec
-Vidí své osobní údaje, aktivní i historická členství, závody, výsledky,
-historii časů podle disciplín, **osobní rekordy**, umístění a body a plán
-tréninků ve svých klubech.
+Vidí svůj profil a nadcházející, probíhající i proběhlé závody a tréninky
+v klubech, kde má aktivní členství. U nadcházejícího tréninku může odpovědět
+„Přijdu“ nebo „Nepřijdu“ a před jeho začátkem odpověď změnit. U proběhlých
+tréninků vidí trenérem zaznamenanou skutečnou účast a průběh. Po zveřejnění
+výsledků vidí své časy, umístění a body; historie časů a osobní rekordy budou
+rozšířeny v dalších krocích.
 
 ### Administrátor
 Spravuje kluby a účty trenérů, přiřazuje trenéry ke klubům a má přístup k
@@ -311,11 +342,12 @@ celému systému.
 
 ## 🏋️‍♂️ Tréninky
 
-Plánování tréninků patří do hlavního rozsahu aplikace. Trenér bude moci ve
-svém klubu vytvořit a upravovat trénink s místem (například bazénem), datem a
-časem, popisem a plánem tréninkových sérií a vzdáleností. Trenér i plavci
-uvidí plánované tréninky v rámci svých klubových oprávnění. Evidence docházky
-se v této fázi nezavádí.
+Trenér může ve svém klubu vytvořit trénink s místem (například bazénem), datem
+a časem, popisem a plánem tréninkových sérií a vzdáleností. Trenér i plavci
+vidí nadcházející, probíhající i proběhlé tréninky v rámci svých klubových
+oprávnění. Plavec může před začátkem odpovědět, zda přijde; trenér vidí
+přehled kladných, záporných a nezodpovězených odpovědí. Po skončení trenér
+zaznamená skutečný průběh a docházku, která je oddělená od předběžné odpovědi.
 
 ---
 
@@ -354,10 +386,23 @@ se v této fázi nezavádí.
   tréninky a docházka mají připravené modely,
 - věková kategorie disciplíny závodu je povinná; pro neomezený věk existuje
   explicitní kategorie,
-- migrace byly aplikovány a ověřeny v MariaDB,
 - projekt lze spustit přes Docker Compose s Django a MariaDB,
 - základní soukromý tok vytvoření účtu plavce trenérem a vynucení změny
   dočasného hesla má testy.
+- trenér může hromadně připravit účty plavců z CSV s kontrolním náhledem a
+  jednorázovým stažením přihlašovacích údajů.
+- trenér může vytvářet závody a tréninky ve svých aktivních klubech; plánované
+  termíny jsou viditelné v jeho dashboardu a v přehledu plavce jeho klubů.
+- trenér může při vytváření závodu vybrat disciplíny a jejich věkové i pohlavní
+  kategorie; seznam závodů zobrazuje vybrané disciplíny.
+- katalog obsahuje individuální disciplíny a věkové rozsahy včetně masters;
+  štafety zatím nejsou zahrnuté.
+- trenér může do závodu přihlašovat způsobilé plavce svého klubu před jeho
+  začátkem a zadat výsledky po jeho skončení; zveřejněné výsledky vidí plavec.
+- plavec může u nadcházejícího tréninku uložit nebo změnit odpověď na účast;
+  trenér vidí odpovědi v detailu tréninku oddělené podle stavu.
+- závody a tréninky se v přehledech dělí na nadcházející, probíhající a
+  proběhlé; trenér zapisuje skutečnou docházku a odplavaný průběh tréninku.
 - superuživatel má vlastní stránku pro vytvoření klubu, trenérského účtu a
   přiřazení trenéra ke klubu.
 - trenér má úvodní přehled s počtem aktivních klubů a aktivních plavců v každém
@@ -365,13 +410,15 @@ se v této fázi nezavádí.
 
 **Aktuální stav aplikace:** původní stránky a část původní logiky jsou stále
 prototyp. Dokud nebudou nahrazeny, staré seznamy a akce jsou dostupné pouze
-superuživateli; běžné účty používají nové role-specific stránky. Oddělené
-dashboardy jsou rozpracované: administrátor má správu aplikace a trenérský
-přehled; nový plavecký dashboard a úplná náhrada prototypových stránek ještě
-čekají. Klubovou izolaci napříč všemi novými pohledy, závodní workflow a
-kompletní nové UI je potřeba dále implementovat a testovat.
+superuživateli; běžné účty používají nové role-specific stránky. Závodní
+workflow podporuje individuální disciplíny, přihlášení plavců a výsledky
+finálové části; štafety a vícekolové výsledky zůstávají dalším rozšířením.
+Dashboardy rozlišují stav akcí podle času a zobrazují historii tréninků a
+zveřejněné výsledky. Úplná náhrada prototypových stránek a důkladnější testy
+klubové izolace napříč všemi částmi aplikace jsou stále potřeba.
 Nová aplikační logika zatím nebyla samostatně ověřena proti MariaDB; automatické
-testy běží na SQLite.
+testy běží na SQLite. Migrace 0003–0005 proto zůstávají k ověření proti cílové
+MariaDB.
 
 ---
 
@@ -384,19 +431,22 @@ testy běží na SQLite.
 - [x] 5. Připravit administrátorskou stránku pro kluby, účty trenérů a přiřazení
 - [ ] 6. Nahradit prototyp novými oddělenými dashboardy
 - [ ] 7. Vynutit a otestovat izolaci dat mezi kluby ve všech pohledech
-- [ ] 8. Připravit katalog disciplín a formulář vytvoření závodu
-- [ ] 9. Přidat přihlašování plavců a sestavování štafet
-- [ ] 10. Přidat výsledky podle částí závodu a pravidla jejich zadávání
-- [ ] 11. Přidat plánování tréninků, jejich obsahu a klubového rozvrhu
-- [ ] 12. Vytvořit dashboard plavce, historii výkonů a osobní rekordy
-- [ ] 13. Doplnit testy oprávnění, klubových intervalů a závodního workflow
-- [ ] 14. Dokončit validace, přístupnost a responzivní UI
-- [ ] 15. Připravit produkční konfiguraci a nasazení
+- [x] 8. Napojit katalog disciplín a výběr disciplín na závod
+- [x] 9a. Přidat individuální přihlašování plavců na disciplíny
+- [ ] 9b. Přidat sestavování a přihlašování štafet
+- [x] 10a. Zadávat a zobrazovat výsledky finálové části závodu
+- [ ] 10b. Rozšířit výsledky na rozplavby a semifinále
+- [x] 11. Přidat základní plánování tréninků, jejich obsahu a klubového rozvrhu
+- [x] 12. Přidat odpovědi plavců na plánované tréninky
+- [x] 13. Doplnit stavové přehledy, skutečnou docházku a historii tréninků
+- [ ] 14. Rozšířit dashboard plavce o historii výkonů a osobní rekordy
+- [ ] 15. Doplnit testy oprávnění, klubových intervalů a závodního workflow
+- [ ] 16. Dokončit validace, přístupnost a responzivní UI
+- [ ] 17. Připravit produkční konfiguraci a nasazení
 
 ### 🚀 Budoucí rozšíření
 
 - pozvánky plavcům (pokud nahradí nebo doplní vytváření účtů trenérem),
-- evidence docházky na trénincích
 - notifikace
 - chat mezi trenérem a plavcem
 
@@ -465,6 +515,12 @@ Na systémech, kde uživatel nemá oprávnění k Docker socketu, použijte
 `sudo docker compose` místo `docker compose`.
 Aplikace bude dostupná na `http://localhost:8000`. Při startu se automaticky
 aplikují Django migrace.
+
+MariaDB je pro lokální databázové klienty dostupná na `127.0.0.1:3306`
+(mapování lze změnit proměnnou `MARIADB_EXTERNAL_PORT`). V DBeaveru vytvořte
+připojení MariaDB se serverem `127.0.0.1`, portem `3306`, databází
+`MARIADB_DATABASE` a údaji `MARIADB_USER` / `MARIADB_PASSWORD` ze souboru
+`.env`. Port je vystaven pouze na loopback rozhraní tohoto počítače.
 
 Vytvoření administrátorského účtu:
 

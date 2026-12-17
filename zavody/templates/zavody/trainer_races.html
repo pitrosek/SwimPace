@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+
+{% block title %}Závody klubu - SwimPace{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="h2 mb-1">Závody v mých klubech</h1>
+            <p class="text-muted mb-0">Zobrazují se závody z klubů s vaším aktivním působením.</p>
+        </div>
+        <a href="{% url 'create_race' %}" class="btn btn-primary">Naplánovat závod</a>
+    </div>
+
+    {% for section in race_sections %}
+    <section class="mb-5">
+        <h2 class="h4">{{ section.title }}</h2>
+        {% if section.races %}
+        <div class="table-responsive">
+            <table class="table table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th>Závod</th>
+                        <th>Klub</th>
+                        <th>Začátek</th>
+                        <th>Konec</th>
+                        <th>Místo</th>
+                        <th>Bazén</th>
+                        <th>Disciplíny</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for race in section.races %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'trainer_race_detail' race.pk %}">{{ race.nazev }}</a>
+                        </td>
+                        <td>{{ race.klub.nazev }}</td>
+                        <td>{{ race.zacatek|date:"d.m.Y H:i" }}</td>
+                        <td>{{ race.konec|date:"d.m.Y H:i" }}</td>
+                        <td>{{ race.misto }}</td>
+                        <td>{{ race.delka_bazenu_m }} m</td>
+                        <td>
+                            {% if race.discipliny.all %}
+                            <ul class="mb-0 ps-3">
+                                {% for race_discipline in race.discipliny.all %}
+                                <li>
+                                    {{ race_discipline.disciplina.nazev }}
+                                    ({{ race_discipline.vekova_kategorie.nazev }}{% if race_discipline.kategorie_pohlavi %},
+                                    {{ race_discipline.get_kategorie_pohlavi_display }}{% endif %})
+                                </li>
+                                {% endfor %}
+                            </ul>
+                            {% else %}
+                            <span class="text-muted">Bez disciplín</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted">Žádné závody.</p>
+        {% endif %}
+    </section>
+    {% endfor %}
+
+    <a href="{% url 'coach_dashboard' %}" class="btn btn-outline-secondary">Zpět na přehled</a>
+</div>
+{% endblock %}

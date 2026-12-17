@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ race.nazev }} - SwimPace{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <h1 class="h2">{{ race.nazev }}</h1>
+            <p class="text-muted mb-0">
+                {{ race.klub.nazev }} · {{ race.zacatek|date:"d.m.Y H:i" }} · {{ race.misto }}
+            </p>
+        </div>
+        <a href="{% url 'trainer_races' %}" class="btn btn-outline-secondary">Zpět na závody</a>
+    </div>
+
+    {% if can_edit_results %}
+    {% for section in result_sections %}
+    <section class="card mb-4">
+        <div class="card-header">
+            <h2 class="h5 mb-0">{{ section.discipline.disciplina.nazev }}</h2>
+        </div>
+        <div class="card-body">
+            {% if section.rows %}
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="save_results">
+                <input type="hidden" name="disciplina_zavodu_id" value="{{ section.discipline.pk }}">
+                {{ section.formset.management_form }}
+                {% if section.formset.non_form_errors %}
+                <div class="alert alert-danger" role="alert">
+                    {{ section.formset.non_form_errors }}
+                </div>
+                {% endif %}
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead>
+                            <tr>
+                                <th>Plavec</th>
+                                <th>Výsledek</th>
+                                <th>Čas</th>
+                                <th>Umístění</th>
+                                <th>Body</th>
+                                <th>Poznámka</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in section.rows %}
+                            <tr>
+                                <td>
+                                    {{ row.registration.plavec.uzivatel.get_full_name|default:row.registration.plavec.uzivatel.username }}
+                                    {{ row.form.registrace_id }}
+                                    {{ row.form.non_field_errors }}
+                                </td>
+                                <td>{{ row.form.stav }}{{ row.form.stav.errors }}</td>
+                                <td>{{ row.form.cas }}{{ row.form.cas.errors }}</td>
+                                <td>{{ row.form.umisteni }}{{ row.form.umisteni.errors }}</td>
+                                <td>{{ row.form.body }}{{ row.form.body.errors }}</td>
+                                <td>{{ row.form.poznamka }}{{ row.form.poznamka.errors }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <button type="submit" class="btn btn-primary">Uložit a zveřejnit výsledky</button>
+            </form>
+            {% else %}
+            <p class="text-muted mb-0">Do této disciplíny nebyl přihlášen žádný plavec.</p>
+            {% endif %}
+        </div>
+    </section>
+    {% empty %}
+    <div class="alert alert-info" role="status">Závod nemá žádné disciplíny.</div>
+    {% endfor %}
+    {% elif can_edit_registrations %}
+    {% if registration_sections %}
+    <p class="text-muted">
+        Přihlásit lze pouze plavce s aktivním členstvím v klubu závodu, kteří splňují
+        věkovou a pohlavní kategorii. Věk se posuzuje podle kalendářního roku závodu.
+    </p>
+    {% for section in registration_sections %}
+    <section class="card mb-4">
+        <div class="card-header">
+            <h2 class="h5 mb-0">
+                {{ section.discipline.disciplina.nazev }} ·
+                {{ section.discipline.vekova_kategorie.nazev }}
+                {% if section.discipline.kategorie_pohlavi %}
+                · {{ section.discipline.get_kategorie_pohlavi_display }}
+                {% endif %}
+            </h2>
+        </div>
+        <div class="card-body">
+            {% if swimmers %}
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="save_registrations">
+                <input type="hidden" name="disciplina_zavodu_id" value="{{ section.discipline.pk }}">
+                <div class="row g-2">
+                    {% for swimmer_row in section.eligible_swimmers %}
+                    {% with swimmer=swimmer_row.swimmer %}
+                    <div class="col-md-6 col-lg-4">
+                        <label class="form-check">
+                            <input class="form-check-input" type="checkbox" name="plavci"
+                                value="{{ swimmer.pk }}"
+                                {% if swimmer.pk in section.registered_swimmer_ids %}checked{% endif %}
+                                {% if not swimmer_row.eligible %}disabled{% endif %}>
+                            <span class="form-check-label">
+                                {{ swimmer.uzivatel.get_full_name|default:swimmer.uzivatel.username }}
+                                <span class="text-muted">({{ swimmer_row.age }} let)</span>
+                                {% if not swimmer_row.eligible %}
+                                <span class="text-danger">— nesplňuje kategorii</span>
+                                {% endif %}
+                            </span>
+                        </label>
+                    </div>
+                    {% endwith %}
+                    {% endfor %}
+                </div>
+                <button type="submit" class="btn btn-primary mt-3">
+                    Uložit přihlášky
+                </button>
+            </form>
+            {% else %}
+            <p class="text-muted mb-0">V klubu nejsou žádní plavci s aktivním členstvím.</p>
+            {% endif %}
+        </div>
+    </section>
+    {% endfor %}
+    {% else %}
+    <div class="alert alert-info" role="status">
+        K závodu zatím nejsou přidané žádné disciplíny.
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="alert alert-info" role="status">
+        Závod právě probíhá. Přihlášky jsou uzavřené; výsledky bude možné zadat po jeho skončení.
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

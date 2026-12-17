@@ -60,6 +60,11 @@ class StavDochazky(models.TextChoices):
     OMLUVEN = "omluven", "Omluven"
 
 
+class OdpovedNaTrenink(models.TextChoices):
+    PRIJDU = "prijdu", "Přijdu"
+    NEPRIJDU = "neprijdu", "Nepřijdu"
+
+
 class ProfilUctu(models.Model):
     uzivatel = models.OneToOneField(
         User, on_delete=models.CASCADE, related_name="profil_uctu"
@@ -563,6 +568,16 @@ class Vysledek(models.Model):
             ),
         ]
 
+    @property
+    def cas_formatovany(self):
+        if self.cas_setiny is None:
+            return ""
+        minutes, remaining_hundredths = divmod(self.cas_setiny, 6000)
+        seconds, hundredths = divmod(remaining_hundredths, 100)
+        if minutes:
+            return f"{minutes}:{seconds:02d}.{hundredths:02d}"
+        return f"{seconds}.{hundredths:02d}"
+
 
 class Trenink(models.Model):
     klub = models.ForeignKey(Klub, on_delete=models.CASCADE, related_name="treninky")
@@ -575,6 +590,7 @@ class Trenink(models.Model):
     misto = models.CharField(max_length=200, blank=True)
     popis = models.TextField(blank=True)
     plan = models.TextField(blank=True)
+    skutecny_prubeh = models.TextField(blank=True)
     vytvoreno = models.DateTimeField(auto_now_add=True)
     upraveno = models.DateTimeField(auto_now=True)
 
@@ -586,6 +602,28 @@ class Trenink(models.Model):
             models.CheckConstraint(
                 condition=models.Q(konec__gt=models.F("zacatek")),
                 name="chk_trenink_interval",
+            ),
+        ]
+
+
+class OdpovedUcastiTreninku(models.Model):
+    trenink = models.ForeignKey(
+        Trenink, on_delete=models.CASCADE, related_name="odpovedi_ucasti"
+    )
+    plavec = models.ForeignKey(
+        Plavec, on_delete=models.CASCADE, related_name="odpovedi_na_treninky"
+    )
+    odpoved = models.CharField(max_length=8, choices=OdpovedNaTrenink.choices)
+    zmeneno_dne = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "odpoved_ucasti_treninku"
+        verbose_name = "Odpověď na účast tréninku"
+        verbose_name_plural = "Odpovědi na účast tréninku"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("trenink", "plavec"),
+                name="uniq_odpoved_trenink_plavec",
             ),
         ]
 

@@ -42,4 +42,12 @@ urlpatterns = [
     path('sprava/', views.admin_management, name='admin_management'),
     path('profile/', views.profile_view, name='profile'),
     path('trener/prehled/', views.coach_dashboard, name='coach_dashboard'),
+    path('trener/zavody/', views.trainer_races, name='trainer_races'),
+    path('trener/zavody/<int:pk>/', views.trainer_race_detail, name='trainer_race_detail'),
+    path('trener/zavody/novy/', views.create_race, name='create_race'),
+    path('trener/treninky/', views.trainer_trainings, name='trainer_trainings'),
+    path('trener/treninky/<int:pk>/', views.trainer_training_detail, name='trainer_training_detail'),
+    path('trener/treninky/novy/', views.create_training, name='create_training'),
+    path('plavec/prehled/', views.swimmer_dashboard, name='swimmer_dashboard'),
+    path('plavec/treninky/<int:pk>/odpoved/', views.respond_to_training, name='respond_to_training'),
 ]

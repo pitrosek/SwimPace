@@ -9,6 +9,7 @@ from .models import (
     Dochazka,
     Klub,
     Mesto,
+    OdpovedUcastiTreninku,
     Plavec,
     ProfilUctu,
     Registrace,
@@ -92,4 +93,5 @@ admin.site.register(ClenStafety)
 admin.site.register(Registrace)
 admin.site.register(Vysledek)
 admin.site.register(Trenink)
+admin.site.register(OdpovedUcastiTreninku)
 admin.site.register(Dochazka)

@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+
+{% block title %}Naplánovat závod - SwimPace{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <section class="card">
+                <div class="card-header">
+                    <h1 class="h4 mb-0">Naplánovat závod</h1>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted">
+                        Závod bude viditelný trenérům s aktivním působením v klubu
+                        a plavcům s aktivním členstvím.
+                    </p>
+                    <form method="post">
+                        {% csrf_token %}
+                        {{ form.as_p }}
+                        <h2 class="h5 mt-4">Disciplíny závodu</h2>
+                        <p class="text-muted">
+                            Vyberte disciplínu, věkovou a případně pohlavní kategorii.
+                            Pořadí určete číslem; další řádky lze přidat podle potřeby.
+                        </p>
+                        {{ discipline_formset.management_form }}
+                        {% if discipline_formset.non_form_errors %}
+                        <div class="alert alert-danger" role="alert">
+                            {{ discipline_formset.non_form_errors }}
+                        </div>
+                        {% endif %}
+                        <div id="discipline-forms">
+                            {% for discipline_form in discipline_formset %}
+                            <fieldset class="border rounded p-3 mb-3 discipline-form">
+                                <legend class="float-none w-auto px-2 fs-6">
+                                    Disciplína {{ forloop.counter }}
+                                </legend>
+                                {{ discipline_form.id }}
+                                {{ discipline_form.as_p }}
+                            </fieldset>
+                            {% endfor %}
+                        </div>
+                        <template id="empty-discipline-form">
+                            <fieldset class="border rounded p-3 mb-3 discipline-form">
+                                <legend class="float-none w-auto px-2 fs-6">Nová disciplína</legend>
+                                {{ discipline_formset.empty_form.id }}
+                                {{ discipline_formset.empty_form.as_p }}
+                            </fieldset>
+                        </template>
+                        {% if has_disciplines %}
+                        <button type="button" class="btn btn-outline-primary mb-3" id="add-discipline">
+                            Přidat další disciplínu
+                        </button>
+                        {% else %}
+                        <p class="alert alert-warning">
+                            Katalog zatím neobsahuje aktivní disciplíny. Administrátor je může
+                            doplnit v administraci před vytvořením závodu.
+                        </p>
+                        {% endif %}
+                        <button type="submit" class="btn btn-primary">Uložit závod</button>
+                        <a href="{% url 'trainer_races' %}" class="btn btn-outline-secondary">
+                            Zpět na závody
+                        </a>
+                    </form>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>
+<script>
+    const addDisciplineButton = document.getElementById("add-discipline");
+    if (addDisciplineButton) {
+        addDisciplineButton.addEventListener("click", () => {
+            const totalForms = document.querySelector("#id_discipliny-TOTAL_FORMS");
+            const formIndex = Number(totalForms.value);
+            if (formIndex >= 50) {
+                addDisciplineButton.disabled = true;
+                return;
+            }
+            const markup = document
+                .getElementById("empty-discipline-form")
+                .innerHTML
+                .replaceAll("__prefix__", formIndex);
+            document
+                .getElementById("discipline-forms")
+                .insertAdjacentHTML("beforeend", markup);
+            totalForms.value = formIndex + 1;
+            if (formIndex + 1 >= 50) {
+                addDisciplineButton.disabled = true;
+            }
+        });
+    }
+</script>
+{% endblock %}

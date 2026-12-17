@@ -1,0 +1,213 @@
+{% extends 'base.html' %}
+
+{% block title %}Přehled plavce - SwimPace{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="detail-header mb-4">
+        <h1><i class="bi bi-water"></i> Můj plavecký přehled</h1>
+        <p class="mb-0">Závody a tréninky v klubech, kde máte aktivní členství</p>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <section class="card h-100">
+                <div class="card-header"><h2 class="h5 mb-0">Moje kluby</h2></div>
+                <div class="card-body">
+                    {% if clubs %}
+                    <ul class="list-group list-group-flush">
+                        {% for club in clubs %}
+                        <li class="list-group-item px-0">
+                            <strong>{{ club.nazev }}</strong><br>
+                            <span class="text-muted">{{ club.mesto.nazev }}, {{ club.mesto.stat.nazev }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="text-muted mb-0">Nemáte aktivní členství v žádném klubu.</p>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+        <div class="col-lg-6">
+            <section class="card h-100">
+                <div class="card-header"><h2 class="h5 mb-0">Nadcházející závody</h2></div>
+                <div class="card-body">
+                    {% if races %}
+                    <ul class="list-group list-group-flush">
+                        {% for race in races %}
+                        <li class="list-group-item px-0">
+                            <strong>{{ race.nazev }}</strong>
+                            <span class="text-muted">· {{ race.klub.nazev }}</span><br>
+                            {{ race.zacatek|date:"d.m.Y H:i" }} · {{ race.misto }}
+                            {% if race.discipliny.all %}
+                            <ul class="mb-0 mt-2">
+                                {% for race_discipline in race.discipliny.all %}
+                                <li>
+                                    {{ race_discipline.disciplina.nazev }}
+                                    ({{ race_discipline.vekova_kategorie.nazev }}{% if race_discipline.kategorie_pohlavi %},
+                                    {{ race_discipline.get_kategorie_pohlavi_display }}{% endif %})
+                                </li>
+                                {% endfor %}
+                            </ul>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="text-muted mb-0">Zatím nemáte naplánované žádné závody.</p>
+                    {% endif %}
+                    {% if ongoing_races %}
+                    <h3 class="h6 mt-4">Probíhající závody</h3>
+                    <ul class="list-group list-group-flush">
+                        {% for race in ongoing_races %}
+                        <li class="list-group-item px-0">
+                            <strong>{{ race.nazev }}</strong> · {{ race.klub.nazev }}<br>
+                            {{ race.zacatek|date:"d.m.Y H:i" }}–{{ race.konec|date:"H:i" }}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                    {% if completed_races %}
+                    <h3 class="h6 mt-4">Proběhlé závody</h3>
+                    <ul class="list-group list-group-flush">
+                        {% for race in completed_races %}
+                        <li class="list-group-item px-0">
+                            <strong>{{ race.nazev }}</strong> · {{ race.klub.nazev }}<br>
+                            {{ race.zacatek|date:"d.m.Y" }}
+                            {% if race.swimmer_results %}
+                            <ul class="mt-2 mb-0">
+                                {% for result in race.swimmer_results %}
+                                <li>
+                                    {{ result.registrace.disciplina_zavodu.disciplina.nazev }}:
+                                    {{ result.get_stav_display }}
+                                    {% if result.cas_formatovany %}· {{ result.cas_formatovany }}{% endif %}
+                                    {% if result.umisteni %}· {{ result.umisteni }}. místo{% endif %}
+                                    {% if result.body %}· {{ result.body }} bodů{% endif %}
+                                </li>
+                                {% endfor %}
+                            </ul>
+                            {% else %}
+                            <span class="text-muted">· Trenér zatím nezveřejnil výsledek.</span>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+        <div class="col-12">
+            <section class="card">
+                <div class="card-header"><h2 class="h5 mb-0">Plánované tréninky</h2></div>
+                <div class="card-body">
+                    {% if trainings %}
+                    <div class="row g-3">
+                        {% for training in trainings %}
+                        <div class="col-md-6 col-xl-4">
+                            <article class="border rounded p-3 h-100">
+                                <h3 class="h6">{{ training.nazev }}</h3>
+                                <p class="text-muted mb-2">{{ training.klub.nazev }}</p>
+                                <p>{{ training.zacatek|date:"d.m.Y H:i" }}–{{ training.konec|date:"H:i" }}</p>
+                                {% if training.misto %}<p>{{ training.misto }}</p>{% endif %}
+                                {% if training.popis %}<p>{{ training.popis|linebreaksbr }}</p>{% endif %}
+                                {% if training.plan %}
+                                <h4 class="h6">Plán</h4>
+                                <p class="mb-0">{{ training.plan|linebreaksbr }}</p>
+                                {% endif %}
+                                <hr>
+                                <p class="mb-2">
+                                    {% if training.moje_odpoved == "prijdu" %}
+                                    Vaše odpověď: <strong class="text-success">Přijdu</strong>
+                                    {% elif training.moje_odpoved == "neprijdu" %}
+                                    Vaše odpověď: <strong class="text-danger">Nepřijdu</strong>
+                                    {% else %}
+                                    Zatím jste neodpověděl/a.
+                                    {% endif %}
+                                </p>
+                                <div class="d-flex gap-2">
+                                    <form method="post" action="{% url 'respond_to_training' training.pk %}">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="odpoved" value="prijdu">
+                                        <button type="submit"
+                                            class="btn btn-sm {% if training.moje_odpoved == 'prijdu' %}btn-success{% else %}btn-outline-success{% endif %}">
+                                            Přijdu
+                                        </button>
+                                    </form>
+                                    <form method="post" action="{% url 'respond_to_training' training.pk %}">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="odpoved" value="neprijdu">
+                                        <button type="submit"
+                                            class="btn btn-sm {% if training.moje_odpoved == 'neprijdu' %}btn-danger{% else %}btn-outline-danger{% endif %}">
+                                            Nepřijdu
+                                        </button>
+                                    </form>
+                                </div>
+                            </article>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="text-muted mb-0">Zatím nemáte naplánované žádné tréninky.</p>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+        {% if ongoing_trainings %}
+        <div class="col-12">
+            <section class="card">
+                <div class="card-header"><h2 class="h5 mb-0">Probíhající tréninky</h2></div>
+                <div class="card-body">
+                    <ul class="list-group list-group-flush">
+                        {% for training in ongoing_trainings %}
+                        <li class="list-group-item px-0">
+                            <strong>{{ training.nazev }}</strong> · {{ training.klub.nazev }}<br>
+                            {{ training.zacatek|date:"d.m.Y H:i" }}–{{ training.konec|date:"H:i" }}
+                            {% if training.misto %} · {{ training.misto }}{% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </section>
+        </div>
+        {% endif %}
+        {% if completed_trainings %}
+        <div class="col-12">
+            <section class="card">
+                <div class="card-header"><h2 class="h5 mb-0">Proběhlé tréninky</h2></div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        {% for training in completed_trainings %}
+                        <div class="col-md-6 col-xl-4">
+                            <article class="border rounded p-3 h-100">
+                                <h3 class="h6">{{ training.nazev }}</h3>
+                                <p class="text-muted">{{ training.klub.nazev }} · {{ training.zacatek|date:"d.m.Y H:i" }}</p>
+                                {% if training.plan %}
+                                <h4 class="h6">Plán</h4>
+                                <p>{{ training.plan|linebreaksbr }}</p>
+                                {% endif %}
+                                {% if training.skutecny_prubeh %}
+                                <h4 class="h6">Co se skutečně plavalo</h4>
+                                <p>{{ training.skutecny_prubeh|linebreaksbr }}</p>
+                                {% endif %}
+                                <p class="mb-0">
+                                    <strong>Moje účast:</strong>
+                                    {% if training.moje_dochazka %}
+                                    {{ training.moje_dochazka.get_stav_display }}
+                                    {% else %}
+                                    Trenér zatím docházku nezaznamenal.
+                                    {% endif %}
+                                </p>
+                            </article>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+        </div>
+        {% endif %}
+    </div>
+
+    <a href="{% url 'profile' %}" class="btn btn-outline-secondary mt-4">Můj profil</a>
+</div>
+{% endblock %}

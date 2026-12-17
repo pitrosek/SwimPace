@@ -1,7 +1,14 @@
+import csv
+import io
+import secrets
+import uuid
+
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.contrib.auth.password_validation import validate_password
 from django.shortcuts import render, get_object_or_404, redirect
 from django.views.generic import ListView, DetailView
-from django.db import transaction
-from django.db.models import Count, Q
+from django.db import IntegrityError, transaction
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
@@ -10,25 +17,44 @@ from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import user_passes_test
 from django.db.models import Prefetch
+from django.http import HttpResponse
+from django.views.decorators.http import require_POST
 from django.utils import timezone
 
 from .forms import (
+    DochazkaTreninkuFormSet,
+    ImportPlavcuCsvForm,
+    DisciplinyZavoduFormSet,
+    VysledekZavoduFormSet,
     PriraditTreneraForm,
     VytvoritKlubForm,
     VytvoritPlavceForm,
     VytvoritTreneraForm,
+    VytvoritTreninkForm,
+    VytvoritZavodForm,
+    SkutecnyPrubehTreninkuForm,
 )
 from .models import (
+    CastZavodu,
+    Dochazka,
     ClenstviKlubu,
     Disciplina,
     DisciplinyZavodu,
     Klub,
+    OdpovedNaTrenink,
+    OdpovedUcastiTreninku,
     Plavec,
     ProfilUctu,
+    Registrace,
+    StavRegistrace,
+    StavVysledku,
     StavClenstvi,
     Stat,
     Trener,
     TreneriKlubu,
+    Trenink,
+    TypCastiZavodu,
+    Vysledek,
     Vysledek,
     Zavod,
 )
@@ -47,6 +73,8 @@ def home(request):
         return redirect("admin_management")
     if Trener.objects.filter(uzivatel=request.user).exists():
         return redirect("coach_dashboard")
+    if Plavec.objects.filter(uzivatel=request.user).exists():
+        return redirect("swimmer_dashboard")
     return redirect("profile")
 
 # Seznam všech závodů
@@ -210,7 +238,7 @@ def login_view(request):
             messages.success(request, f'Vítejte, {user.first_name or user.username}!')
             if user.is_superuser:
                 return redirect("admin_management")
-            return redirect("profile")
+            return redirect("home")
         else:
             messages.error(request, 'Nesprávné uživatelské jméno nebo heslo.')
     
@@ -292,11 +320,28 @@ def register_view(request):
 # Profil přihlášeného uživatele
 @login_required(login_url='login')
 def profile_view(request):
+    today = timezone.localdate()
+    current_swimmer_clubs = ClenstviKlubu.objects.filter(
+        plavec__uzivatel=request.user,
+        stav=StavClenstvi.AKTIVNI,
+        zacatek_clenstvi__lte=today,
+    ).filter(
+        Q(konec_clenstvi__isnull=True) | Q(konec_clenstvi__gte=today)
+    ).values("klub_id")
+    current_trainer_clubs = TreneriKlubu.objects.filter(
+        trener__uzivatel=request.user,
+        je_aktivni=True,
+        zacatek_pusobeni__lte=today,
+        konec_pusobeni__isnull=True,
+        klub__je_aktivni=True,
+    ).values("klub_id")
+    current_profile_club_ids = current_swimmer_clubs.union(current_trainer_clubs)
     profile_clubs = (
         Klub.objects.filter(
             Q(
                 clenstvi__plavec__uzivatel=request.user,
                 clenstvi__stav=StavClenstvi.AKTIVNI,
+                clenstvi__zacatek_clenstvi__lte=today,
             )
             | Q(
                 působeni_treneru__trener__uzivatel=request.user,
@@ -305,12 +350,18 @@ def profile_view(request):
             ),
             je_aktivni=True,
         )
+        .filter(pk__in=current_profile_club_ids)
         .select_related("mesto__stat")
         .prefetch_related(
             Prefetch(
                 "clenstvi",
                 queryset=ClenstviKlubu.objects.filter(
                     stav=StavClenstvi.AKTIVNI,
+                    zacatek_clenstvi__lte=today,
+                )
+                .filter(
+                    Q(konec_clenstvi__isnull=True)
+                    | Q(konec_clenstvi__gte=today)
                 )
                 .select_related("plavec__uzivatel")
                 .order_by(
@@ -342,10 +393,16 @@ def profile_view(request):
                 klub_id__in=TreneriKlubu.objects.filter(
                     trener__uzivatel=request.user,
                     je_aktivni=True,
+                    zacatek_pusobeni__lte=today,
                     konec_pusobeni__isnull=True,
                     klub__je_aktivni=True,
                 ).values("klub_id"),
                 stav=StavClenstvi.AKTIVNI,
+                zacatek_clenstvi__lte=today,
+            )
+            .filter(
+                Q(konec_clenstvi__isnull=True)
+                | Q(konec_clenstvi__gte=today)
             )
             .select_related("plavec__uzivatel", "klub")
             .order_by("klub__nazev", "plavec__uzivatel__last_name", "plavec__uzivatel__first_name")
@@ -365,11 +422,17 @@ def coach_dashboard(request):
     active_assignments = TreneriKlubu.objects.filter(
         trener__uzivatel=request.user,
         je_aktivni=True,
+        zacatek_pusobeni__lte=timezone.localdate(),
         konec_pusobeni__isnull=True,
         klub__je_aktivni=True,
     )
+    active_clubs = Klub.objects.filter(
+        pk__in=active_assignments.values("klub_id"),
+        je_aktivni=True,
+    )
+    now = timezone.now()
     clubs = (
-        Klub.objects.filter(pk__in=active_assignments.values("klub_id"))
+        active_clubs
         .select_related("mesto__stat")
         .annotate(
             active_swimmer_count=Count(
@@ -380,12 +443,832 @@ def coach_dashboard(request):
         )
         .order_by("nazev")
     )
+    club_races = Zavod.objects.filter(klub__in=active_clubs)
+    club_trainings = Trenink.objects.filter(klub__in=active_clubs)
+    upcoming_races = (
+        club_races.filter(zacatek__gt=now)
+        .select_related("klub")
+        .order_by("zacatek")[:5]
+    )
+    upcoming_trainings = (
+        club_trainings.filter(zacatek__gt=now)
+        .select_related("klub")
+        .order_by("zacatek")[:5]
+    )
+    ongoing_races = (
+        club_races.filter(zacatek__lte=now, konec__gte=now)
+        .select_related("klub")
+        .order_by("zacatek")
+    )
+    ongoing_trainings = (
+        club_trainings.filter(zacatek__lte=now, konec__gte=now)
+        .select_related("klub")
+        .order_by("zacatek")
+    )
+    completed_trainings = (
+        club_trainings.filter(konec__lt=now)
+        .select_related("klub")
+        .order_by("-zacatek")[:5]
+    )
     return render(
         request,
         "zavody/coach_dashboard.html",
         {
             "clubs": clubs,
             "active_club_count": clubs.count(),
+            "upcoming_races": upcoming_races,
+            "upcoming_trainings": upcoming_trainings,
+            "ongoing_races": ongoing_races,
+            "ongoing_trainings": ongoing_trainings,
+            "completed_trainings": completed_trainings,
+        },
+    )
+
+
+def _active_clubs_for_trainer(trainer):
+    active_club_ids = TreneriKlubu.objects.filter(
+        trener=trainer,
+        je_aktivni=True,
+        zacatek_pusobeni__lte=timezone.localdate(),
+        konec_pusobeni__isnull=True,
+        klub__je_aktivni=True,
+    ).values("klub_id")
+    return Klub.objects.filter(pk__in=active_club_ids, je_aktivni=True)
+
+
+def _active_clubs_for_swimmer(swimmer):
+    today = timezone.localdate()
+    active_club_ids = ClenstviKlubu.objects.filter(
+        plavec=swimmer,
+        stav=StavClenstvi.AKTIVNI,
+        zacatek_clenstvi__lte=today,
+        klub__je_aktivni=True,
+    ).filter(
+        Q(konec_clenstvi__isnull=True) | Q(konec_clenstvi__gte=today)
+    ).values("klub_id")
+    return Klub.objects.filter(pk__in=active_club_ids, je_aktivni=True)
+
+
+def _get_current_trainer(request):
+    if request.user.is_superuser:
+        return None
+    return Trener.objects.filter(uzivatel=request.user).first()
+
+
+@login_required(login_url="login")
+def trainer_races(request):
+    trainer = _get_current_trainer(request)
+    if trainer is None:
+        return redirect("admin_management" if request.user.is_superuser else "profile")
+
+    now = timezone.now()
+    races = (
+        Zavod.objects.filter(klub__in=_active_clubs_for_trainer(trainer))
+        .select_related("klub")
+        .prefetch_related(
+            Prefetch(
+                "discipliny",
+                queryset=DisciplinyZavodu.objects.select_related(
+                    "disciplina", "vekova_kategorie"
+                ).order_by("poradi"),
+            )
+        )
+    )
+    return render(
+        request,
+        "zavody/trainer_races.html",
+        {
+            "race_sections": (
+                {
+                    "title": "Nadcházející závody",
+                    "races": races.filter(zacatek__gt=now).order_by("zacatek"),
+                },
+                {
+                    "title": "Probíhající závody",
+                    "races": races.filter(
+                        zacatek__lte=now,
+                        konec__gte=now,
+                    ).order_by("zacatek"),
+                },
+                {
+                    "title": "Proběhlé závody",
+                    "races": races.filter(konec__lt=now).order_by("-zacatek"),
+                },
+            ),
+        },
+    )
+
+
+def _save_race_registrations(request, race, trainer, swimmers):
+    if race.zacatek <= timezone.now():
+        messages.error(
+            request,
+            "Přihlášky lze měnit pouze před začátkem závodu.",
+        )
+        return redirect("trainer_race_detail", pk=race.pk)
+
+    discipline = get_object_or_404(
+        DisciplinyZavodu,
+        pk=request.POST.get("disciplina_zavodu_id"),
+        zavod=race,
+    )
+    try:
+        selected_swimmer_ids = {
+            int(value) for value in request.POST.getlist("plavci")
+        }
+    except ValueError:
+        messages.error(request, "Výběr plavců není platný.")
+        return redirect("trainer_race_detail", pk=race.pk)
+
+    swimmers_by_id = {swimmer.pk: swimmer for swimmer in swimmers}
+    if not selected_swimmer_ids.issubset(swimmers_by_id):
+        messages.error(
+            request,
+            "Přihlásit lze pouze plavce s aktivním členstvím v klubu závodu.",
+        )
+        return redirect("trainer_race_detail", pk=race.pk)
+
+    race_year = timezone.localtime(race.zacatek).year
+    age_category = discipline.vekova_kategorie
+    for swimmer_id in selected_swimmer_ids:
+        swimmer = swimmers_by_id[swimmer_id]
+        age = race_year - swimmer.rok_narozeni
+        if (
+            age_category.minimalni_vek is not None
+            and age < age_category.minimalni_vek
+        ) or (
+            age_category.maximalni_vek is not None
+            and age > age_category.maximalni_vek
+        ):
+            messages.error(
+                request,
+                f"{swimmer} nesplňuje věkovou hranici kategorie "
+                f"{age_category.nazev} (věk se počítá podle roku závodu).",
+            )
+            return redirect("trainer_race_detail", pk=race.pk)
+        if discipline.kategorie_pohlavi in ("muz", "zena") and (
+            swimmer.pohlavi != discipline.kategorie_pohlavi
+        ):
+            messages.error(
+                request,
+                f"{swimmer} nesplňuje pohlavní kategorii disciplíny.",
+            )
+            return redirect("trainer_race_detail", pk=race.pk)
+
+    with transaction.atomic():
+        current_registrations = Registrace.objects.filter(
+            disciplina_zavodu=discipline,
+            plavec_id__in=swimmers_by_id,
+        )
+        current_registrations.exclude(
+            plavec_id__in=selected_swimmer_ids
+        ).update(stav=StavRegistrace.ODHLASEN)
+        for swimmer_id in selected_swimmer_ids:
+            Registrace.objects.update_or_create(
+                disciplina_zavodu=discipline,
+                plavec_id=swimmer_id,
+                defaults={
+                    "stafeta": None,
+                    "vytvoril_trener": trainer,
+                    "stav": StavRegistrace.PRIHLASEN,
+                },
+            )
+    messages.success(
+        request,
+        f"Přihlášky pro disciplínu {discipline.disciplina.nazev} byly uloženy.",
+    )
+    return redirect("trainer_race_detail", pk=race.pk)
+
+
+@login_required(login_url="login")
+def trainer_race_detail(request, pk):
+    trainer = _get_current_trainer(request)
+    if trainer is None:
+        return redirect("admin_management" if request.user.is_superuser else "profile")
+
+    race = get_object_or_404(
+        Zavod.objects.select_related("klub"),
+        pk=pk,
+        klub__in=_active_clubs_for_trainer(trainer),
+    )
+    disciplines = list(
+        DisciplinyZavodu.objects.filter(zavod=race)
+        .select_related("disciplina", "vekova_kategorie")
+        .order_by("poradi")
+    )
+    today = timezone.localdate()
+    swimmers = list(
+        Plavec.objects.filter(
+            clenstvi__klub=race.klub,
+            clenstvi__stav=StavClenstvi.AKTIVNI,
+            clenstvi__zacatek_clenstvi__lte=today,
+        )
+        .filter(
+            Q(clenstvi__konec_clenstvi__isnull=True)
+            | Q(clenstvi__konec_clenstvi__gte=today)
+        )
+        .select_related("uzivatel")
+        .distinct()
+        .order_by("uzivatel__last_name", "uzivatel__first_name")
+    )
+    result_formset_override = None
+    result_discipline_override = None
+    if request.method == "POST":
+        now = timezone.now()
+        action = request.POST.get("action")
+        if action == "save_results":
+            if race.konec >= now:
+                messages.error(
+                    request,
+                    "Výsledky lze zadat až po skončení závodu.",
+                )
+                return redirect("trainer_race_detail", pk=race.pk)
+            discipline = get_object_or_404(
+                DisciplinyZavodu,
+                pk=request.POST.get("disciplina_zavodu_id"),
+                zavod=race,
+            )
+            eligible_registrations = list(
+                discipline.registrace.filter(
+                    stav=StavRegistrace.PRIHLASEN,
+                    plavec__isnull=False,
+                ).select_related("plavec__uzivatel")
+            )
+            result_formset = VysledekZavoduFormSet(
+                request.POST,
+                prefix=f"vysledky-{discipline.pk}",
+            )
+            if result_formset.is_valid():
+                submitted_ids = [
+                    form.cleaned_data["registrace_id"]
+                    for form in result_formset.forms
+                ]
+                eligible_ids = {registration.pk for registration in eligible_registrations}
+                if (
+                    len(submitted_ids) != len(set(submitted_ids))
+                    or set(submitted_ids) != eligible_ids
+                ):
+                    messages.error(
+                        request,
+                        "Výsledky musí odpovídat přihlášeným plavcům této disciplíny.",
+                    )
+                    return redirect("trainer_race_detail", pk=race.pk)
+                race_part, _ = CastZavodu.objects.get_or_create(
+                    disciplina_zavodu=discipline,
+                    typ=TypCastiZavodu.FINALE,
+                    cislo=1,
+                    defaults={"zacatek": race.konec},
+                )
+                registrations_by_id = {
+                    registration.pk: registration
+                    for registration in eligible_registrations
+                }
+                with transaction.atomic():
+                    for form in result_formset.forms:
+                        values = form.cleaned_data
+                        Vysledek.objects.update_or_create(
+                            registrace=registrations_by_id[
+                                values["registrace_id"]
+                            ],
+                            cast_zavodu=race_part,
+                            defaults={
+                                "stav": values["stav"],
+                                "cas_setiny": values["cas_setiny"],
+                                "umisteni": values["umisteni"],
+                                "body": values["body"],
+                                "poznamka": values["poznamka"],
+                                "zadal_trener": trainer,
+                                "je_zverejneny": True,
+                            },
+                        )
+                messages.success(
+                    request,
+                    f"Výsledky disciplíny {discipline.disciplina.nazev} byly uloženy.",
+                )
+                return redirect("trainer_race_detail", pk=race.pk)
+            result_formset_override = result_formset
+            result_discipline_override = discipline.pk
+        elif action == "save_registrations":
+            return _save_race_registrations(request, race, trainer, swimmers)
+        else:
+            messages.error(
+                request,
+                "Neznámý typ akce závodu.",
+            )
+            return redirect("trainer_race_detail", pk=race.pk)
+
+    race_year = timezone.localtime(race.zacatek).year
+    registration_sections = []
+    result_sections = []
+    for discipline in disciplines:
+        registered_swimmer_ids = {
+            registration.plavec_id
+            for registration in discipline.registrace.filter(
+                stav=StavRegistrace.PRIHLASEN,
+                plavec__in=swimmers,
+            )
+        }
+        age_category = discipline.vekova_kategorie
+        eligible_swimmers = []
+        for swimmer in swimmers:
+            age = race_year - swimmer.rok_narozeni
+            age_is_valid = (
+                age_category.minimalni_vek is None
+                or age >= age_category.minimalni_vek
+            ) and (
+                age_category.maximalni_vek is None
+                or age <= age_category.maximalni_vek
+            )
+            gender_is_valid = (
+                discipline.kategorie_pohlavi not in ("muz", "zena")
+                or swimmer.pohlavi == discipline.kategorie_pohlavi
+            )
+            eligible_swimmers.append(
+                {
+                    "swimmer": swimmer,
+                    "age": age,
+                    "eligible": age_is_valid and gender_is_valid,
+                }
+            )
+        registration_sections.append(
+            {
+                "discipline": discipline,
+                "registered_swimmer_ids": registered_swimmer_ids,
+                "eligible_swimmers": eligible_swimmers,
+            }
+        )
+        if race.konec < timezone.now():
+            active_registrations = list(
+                discipline.registrace.filter(
+                    stav=StavRegistrace.PRIHLASEN,
+                    plavec__isnull=False,
+                )
+                .select_related("plavec__uzivatel")
+                .order_by(
+                    "plavec__uzivatel__last_name",
+                    "plavec__uzivatel__first_name",
+                )
+            )
+            race_part = CastZavodu.objects.filter(
+                disciplina_zavodu=discipline,
+                typ=TypCastiZavodu.FINALE,
+                cislo=1,
+            ).first()
+            existing_results = {
+                result.registrace_id: result
+                for result in (
+                    Vysledek.objects.filter(
+                        cast_zavodu=race_part,
+                        registrace__in=active_registrations,
+                    )
+                    if race_part
+                    else ()
+                )
+            }
+            initial_results = []
+            for registration in active_registrations:
+                result = existing_results.get(registration.pk)
+                initial_results.append(
+                    {
+                        "registrace_id": registration.pk,
+                        "stav": result.stav if result else StavVysledku.PLATNY,
+                        "cas": result.cas_formatovany if result else "",
+                        "umisteni": result.umisteni if result else "",
+                        "body": result.body if result else "",
+                        "poznamka": result.poznamka if result else "",
+                    }
+                )
+            formset = (
+                result_formset_override
+                if discipline.pk == result_discipline_override
+                else VysledekZavoduFormSet(
+                    prefix=f"vysledky-{discipline.pk}",
+                    initial=initial_results,
+                )
+            )
+            result_sections.append(
+                {
+                    "discipline": discipline,
+                    "registrations": active_registrations,
+                    "formset": formset,
+                    "rows": [
+                        {"registration": registration, "form": form}
+                        for registration, form in zip(
+                            active_registrations,
+                            formset.forms,
+                        )
+                    ],
+                }
+            )
+    return render(
+        request,
+        "zavody/trainer_race_detail.html",
+        {
+            "race": race,
+            "disciplines": disciplines,
+            "swimmers": swimmers,
+            "registration_sections": registration_sections,
+            "can_edit_registrations": race.zacatek > timezone.now(),
+            "can_edit_results": race.konec < timezone.now(),
+            "result_sections": result_sections,
+        },
+    )
+
+
+@login_required(login_url="login")
+def create_race(request):
+    trainer = _get_current_trainer(request)
+    if trainer is None:
+        return redirect("admin_management" if request.user.is_superuser else "profile")
+
+    active_clubs = _active_clubs_for_trainer(trainer)
+    form = VytvoritZavodForm(
+        request.POST or None,
+        active_clubs=active_clubs,
+    )
+    discipline_formset = DisciplinyZavoduFormSet(
+        request.POST or None,
+        prefix="discipliny",
+    )
+    if request.method == "POST":
+        form_is_valid = form.is_valid()
+        disciplines_are_valid = discipline_formset.is_valid()
+        if form_is_valid and disciplines_are_valid:
+            with transaction.atomic():
+                race = form.save(commit=False)
+                race.vytvoril_trener = trainer
+                race.save()
+                discipline_formset.instance = race
+                discipline_formset.save()
+            messages.success(request, f"Závod {race.nazev} byl naplánován.")
+            return redirect("trainer_races")
+
+    return render(
+        request,
+        "zavody/create_race.html",
+        {
+            "form": form,
+            "discipline_formset": discipline_formset,
+            "has_disciplines": Disciplina.objects.filter(je_aktivni=True).exists(),
+        },
+    )
+
+
+@login_required(login_url="login")
+def trainer_trainings(request):
+    trainer = _get_current_trainer(request)
+    if trainer is None:
+        return redirect("admin_management" if request.user.is_superuser else "profile")
+
+    now = timezone.now()
+    trainings = (
+        Trenink.objects.filter(klub__in=_active_clubs_for_trainer(trainer))
+        .select_related("klub")
+    )
+    return render(
+        request,
+        "zavody/trainer_trainings.html",
+        {
+            "now": now,
+            "training_sections": (
+                {
+                    "title": "Nadcházející tréninky",
+                    "trainings": trainings.filter(zacatek__gt=now).order_by(
+                        "zacatek"
+                    ),
+                },
+                {
+                    "title": "Probíhající tréninky",
+                    "trainings": trainings.filter(
+                        zacatek__lte=now,
+                        konec__gte=now,
+                    ).order_by("zacatek"),
+                },
+                {
+                    "title": "Proběhlé tréninky",
+                    "trainings": trainings.filter(konec__lt=now).order_by(
+                        "-zacatek"
+                    ),
+                },
+            ),
+        },
+    )
+
+
+@login_required(login_url="login")
+def trainer_training_detail(request, pk):
+    trainer = _get_current_trainer(request)
+    if trainer is None:
+        return redirect("admin_management" if request.user.is_superuser else "profile")
+
+    training = get_object_or_404(
+        Trenink.objects.select_related("klub"),
+        pk=pk,
+        klub__in=_active_clubs_for_trainer(trainer),
+    )
+    training_date = timezone.localtime(training.zacatek).date()
+    memberships = list(
+        ClenstviKlubu.objects.filter(
+            klub=training.klub,
+            stav__in=(StavClenstvi.AKTIVNI, StavClenstvi.UKONCENE),
+            zacatek_clenstvi__lte=training_date,
+            klub__je_aktivni=True,
+        )
+        .filter(
+            Q(konec_clenstvi__isnull=True)
+            | Q(konec_clenstvi__gte=training_date)
+        )
+        .select_related("plavec__uzivatel")
+        .order_by("plavec__uzivatel__last_name", "plavec__uzivatel__first_name")
+        .distinct()
+    )
+    swimmer_ids = [membership.plavec_id for membership in memberships]
+    responses = {
+        response.plavec_id: response.odpoved
+        for response in OdpovedUcastiTreninku.objects.filter(
+            trenink=training,
+            plavec_id__in=swimmer_ids,
+        )
+    }
+    swimmers_by_id = {
+        membership.plavec_id: membership.plavec for membership in memberships
+    }
+    attending = [
+        swimmers_by_id[swimmer_id]
+        for swimmer_id, response in responses.items()
+        if response == OdpovedNaTrenink.PRIJDU
+    ]
+    not_attending = [
+        swimmers_by_id[swimmer_id]
+        for swimmer_id, response in responses.items()
+        if response == OdpovedNaTrenink.NEPRIJDU
+    ]
+    unanswered = [
+        membership.plavec
+        for membership in memberships
+        if membership.plavec_id not in responses
+    ]
+    attendance_by_swimmer = {
+        attendance.plavec_id: attendance
+        for attendance in Dochazka.objects.filter(
+            trenink=training,
+            plavec_id__in=swimmer_ids,
+        )
+    }
+    attendance_initial = [
+        {
+            "plavec_id": membership.plavec_id,
+            "stav": (
+                attendance_by_swimmer[membership.plavec_id].stav
+                if membership.plavec_id in attendance_by_swimmer
+                and attendance_by_swimmer[membership.plavec_id].stav
+                != "prihlasen"
+                else ""
+            ),
+        }
+        for membership in memberships
+    ]
+    is_completed = training.konec < timezone.now()
+    report_form = SkutecnyPrubehTreninkuForm(instance=training)
+    attendance_formset = DochazkaTreninkuFormSet(
+        prefix="dochazka",
+        initial=attendance_initial,
+    )
+    if request.method == "POST":
+        if not is_completed:
+            messages.error(
+                request,
+                "Skutečný průběh a docházku lze zadat až po skončení tréninku.",
+            )
+            return redirect("trainer_training_detail", pk=training.pk)
+        if request.POST.get("action") == "save_report":
+            report_form = SkutecnyPrubehTreninkuForm(
+                request.POST,
+                instance=training,
+            )
+            if report_form.is_valid():
+                report_form.save()
+                messages.success(request, "Skutečný průběh tréninku byl uložen.")
+                return redirect("trainer_training_detail", pk=training.pk)
+        elif request.POST.get("action") == "save_attendance":
+            attendance_formset = DochazkaTreninkuFormSet(
+                request.POST,
+                prefix="dochazka",
+            )
+            if attendance_formset.is_valid():
+                submitted_swimmer_ids = {
+                    form.cleaned_data["plavec_id"]
+                    for form in attendance_formset.forms
+                }
+                if not submitted_swimmer_ids.issubset(set(swimmer_ids)):
+                    messages.error(
+                        request,
+                        "Docházku lze upravit pouze pro aktuální členy tohoto klubu.",
+                    )
+                    return redirect("trainer_training_detail", pk=training.pk)
+                for form in attendance_formset.forms:
+                    swimmer_id = form.cleaned_data["plavec_id"]
+                    status = form.cleaned_data["stav"]
+                    if not status:
+                        continue
+                    Dochazka.objects.update_or_create(
+                        trenink=training,
+                        plavec_id=swimmer_id,
+                        defaults={
+                            "stav": status,
+                            "oznacil_trener": trainer,
+                            "oznaceno_dne": timezone.now(),
+                        },
+                    )
+                messages.success(request, "Skutečná docházka byla uložena.")
+                return redirect("trainer_training_detail", pk=training.pk)
+            report_form = SkutecnyPrubehTreninkuForm(instance=training)
+        else:
+            report_form = SkutecnyPrubehTreninkuForm(instance=training)
+            attendance_formset = DochazkaTreninkuFormSet(
+                prefix="dochazka",
+                initial=attendance_initial,
+            )
+    else:
+        report_form = SkutecnyPrubehTreninkuForm(instance=training)
+        attendance_formset = DochazkaTreninkuFormSet(
+            prefix="dochazka",
+            initial=attendance_initial,
+        )
+    attendance_rows = [
+        {
+            "swimmer": membership.plavec,
+            "form": attendance_formset.forms[index],
+            "record": attendance_by_swimmer.get(membership.plavec_id),
+        }
+        for index, membership in enumerate(memberships)
+    ]
+    return render(
+        request,
+        "zavody/trainer_training_detail.html",
+        {
+            "training": training,
+            "attending": attending,
+            "not_attending": not_attending,
+            "unanswered": unanswered,
+            "attendance_formset": attendance_formset,
+            "report_form": report_form,
+            "is_completed": is_completed,
+            "memberships": memberships,
+            "attendance_rows": attendance_rows,
+            "attending_ids": [swimmer.pk for swimmer in attending],
+            "not_attending_ids": [swimmer.pk for swimmer in not_attending],
+        },
+    )
+
+
+@login_required(login_url="login")
+def create_training(request):
+    trainer = _get_current_trainer(request)
+    if trainer is None:
+        return redirect("admin_management" if request.user.is_superuser else "profile")
+
+    active_clubs = _active_clubs_for_trainer(trainer)
+    form = VytvoritTreninkForm(
+        request.POST or None,
+        active_clubs=active_clubs,
+    )
+    if request.method == "POST" and form.is_valid():
+        training = form.save(commit=False)
+        training.vytvoril_trener = trainer
+        training.save()
+        messages.success(request, f"Trénink {training.nazev} byl naplánován.")
+        return redirect("trainer_trainings")
+
+    return render(request, "zavody/create_training.html", {"form": form})
+
+
+@login_required(login_url="login")
+@require_POST
+def respond_to_training(request, pk):
+    swimmer = Plavec.objects.filter(uzivatel=request.user).first()
+    if swimmer is None:
+        return redirect("admin_management" if request.user.is_superuser else "profile")
+
+    training = get_object_or_404(
+        Trenink.objects.filter(
+            klub__in=_active_clubs_for_swimmer(swimmer),
+            zacatek__gt=timezone.now(),
+        ),
+        pk=pk,
+    )
+    response_value = request.POST.get("odpoved")
+    if response_value not in OdpovedNaTrenink.values:
+        messages.error(request, "Vyberte, zda na trénink přijdete.")
+        return redirect("swimmer_dashboard")
+
+    OdpovedUcastiTreninku.objects.update_or_create(
+        trenink=training,
+        plavec=swimmer,
+        defaults={"odpoved": response_value},
+    )
+    messages.success(request, "Vaše odpověď na trénink byla uložena.")
+    return redirect("swimmer_dashboard")
+
+
+@login_required(login_url="login")
+def swimmer_dashboard(request):
+    if request.user.is_superuser:
+        return redirect("admin_management")
+    if not Plavec.objects.filter(uzivatel=request.user).exists():
+        return redirect("profile")
+
+    swimmer = Plavec.objects.get(uzivatel=request.user)
+    clubs = (
+        _active_clubs_for_swimmer(swimmer)
+        .select_related("mesto__stat")
+        .distinct()
+        .order_by("nazev")
+    )
+    now = timezone.now()
+    club_races = Zavod.objects.filter(klub__in=clubs)
+    races = (
+        club_races.filter(zacatek__gt=now)
+        .select_related("klub")
+        .prefetch_related(
+            Prefetch(
+                "discipliny",
+                queryset=DisciplinyZavodu.objects.select_related(
+                    "disciplina", "vekova_kategorie"
+                ).order_by("poradi"),
+            )
+        )
+        .order_by("zacatek")
+    )
+    ongoing_races = (
+        club_races.filter(zacatek__lte=now, konec__gte=now)
+        .select_related("klub")
+        .order_by("zacatek")
+    )
+    completed_races = list(
+        club_races.filter(konec__lt=now)
+        .select_related("klub")
+        .order_by("-zacatek")[:10]
+    )
+    completed_race_ids = [race.pk for race in completed_races]
+    swimmer_results = Vysledek.objects.filter(
+        registrace__plavec=swimmer,
+        cast_zavodu__disciplina_zavodu__zavod_id__in=completed_race_ids,
+        je_zverejneny=True,
+    ).select_related(
+        "registrace__disciplina_zavodu__disciplina",
+        "cast_zavodu",
+    ).order_by(
+        "cast_zavodu__disciplina_zavodu__poradi",
+        "umisteni",
+    )
+    results_by_race = {}
+    for result in swimmer_results:
+        race_id = result.cast_zavodu.disciplina_zavodu.zavod_id
+        results_by_race.setdefault(race_id, []).append(result)
+    for race in completed_races:
+        race.swimmer_results = results_by_race.get(race.pk, [])
+    response_subquery = OdpovedUcastiTreninku.objects.filter(
+        trenink_id=OuterRef("pk"),
+        plavec=swimmer,
+    ).values("odpoved")[:1]
+    club_trainings = Trenink.objects.filter(klub__in=clubs)
+    trainings = (
+        club_trainings.filter(zacatek__gt=now)
+        .select_related("klub")
+        .annotate(moje_odpoved=Subquery(response_subquery))
+        .order_by("zacatek")
+    )
+    ongoing_trainings = (
+        club_trainings.filter(zacatek__lte=now, konec__gte=now)
+        .select_related("klub")
+        .order_by("zacatek")
+    )
+    completed_trainings = (
+        club_trainings.filter(konec__lt=now)
+        .select_related("klub")
+        .order_by("-zacatek")[:10]
+    )
+    attendance_by_training = {
+        attendance.trenink_id: attendance
+        for attendance in Dochazka.objects.filter(
+            trenink_id__in=completed_trainings.values("pk"),
+            plavec=swimmer,
+        )
+    }
+    for training in completed_trainings:
+        training.moje_dochazka = attendance_by_training.get(training.pk)
+    return render(
+        request,
+        "zavody/swimmer_dashboard.html",
+        {
+            "clubs": clubs,
+            "races": races,
+            "ongoing_races": ongoing_races,
+            "completed_races": completed_races,
+            "trainings": trainings,
+            "ongoing_trainings": ongoing_trainings,
+            "completed_trainings": completed_trainings,
         },
     )
 
@@ -631,22 +1514,205 @@ def create_swimmer(request):
         messages.error(request, "Vytvářet účty plavců může pouze trenér.")
         return redirect("profile")
 
-    active_club_ids = TreneriKlubu.objects.filter(
-        trener=trener,
-        je_aktivni=True,
-        konec_pusobeni__isnull=True,
-        klub__je_aktivni=True,
-    ).values("klub_id")
-    active_clubs = Klub.objects.filter(pk__in=active_club_ids)
+    active_clubs = _active_clubs_for_trainer(trener)
     if not active_clubs.exists():
         messages.error(request, "Nemáte žádný aktivní klub, ve kterém můžete vytvořit plavce.")
         return redirect("profile")
 
+    action = request.POST.get("action", "create_one") if request.method == "POST" else None
     form = VytvoritPlavceForm(
-        request.POST or None,
+        request.POST if action == "create_one" else None,
         trener=trener,
     )
-    if request.method == "POST" and form.is_valid():
+    csv_form = ImportPlavcuCsvForm(
+        request.POST if action == "preview_csv" else None,
+        request.FILES if action == "preview_csv" else None,
+        active_clubs=active_clubs,
+    )
+    session_key = "swimmer_csv_import_preview"
+
+    def render_page(preview=None):
+        return render(
+            request,
+            "zavody/create_swimmer.html",
+            {
+                "form": form,
+                "csv_form": csv_form,
+                "csv_preview": preview,
+            },
+        )
+
+    if action == "preview_csv":
+        request.session.pop(session_key, None)
+        if csv_form.is_valid():
+            try:
+                valid_rows, row_errors = csv_form.parse_rows()
+            except DjangoValidationError as error:
+                csv_form.add_error("csv_soubor", error)
+            else:
+                club = csv_form.cleaned_data["klub"]
+                preview = {
+                    "id": uuid.uuid4().hex,
+                    "user_id": request.user.pk,
+                    "club_id": club.pk,
+                    "created_at": timezone.now().timestamp(),
+                    "rows": valid_rows,
+                    "errors": row_errors,
+                }
+                request.session[session_key] = preview
+                return render_page(
+                    {
+                        **preview,
+                        "club": club,
+                        "valid_count": len(valid_rows),
+                        "invalid_count": len(
+                            {error["row"] for error in row_errors}
+                        ),
+                    }
+                )
+        return render_page()
+
+    if action == "confirm_csv":
+        preview = request.session.get(session_key)
+        import_id = request.POST.get("import_id")
+        if (
+            not preview
+            or preview.get("id") != import_id
+            or preview.get("user_id") != request.user.pk
+            or timezone.now().timestamp() - preview.get("created_at", 0) > 900
+        ):
+            request.session.pop(session_key, None)
+            messages.error(
+                request,
+                "Náhled importu vypršel nebo už není platný. Nahrajte CSV znovu.",
+            )
+            return redirect("create_swimmer")
+
+        club = active_clubs.filter(pk=preview.get("club_id")).first()
+        if club is None:
+            request.session.pop(session_key, None)
+            messages.error(
+                request,
+                "Do tohoto klubu už nemáte oprávnění. Import nebyl proveden.",
+            )
+            return redirect("create_swimmer")
+
+        if not preview.get("rows"):
+            messages.error(request, "V náhledu není žádný platný účet k vytvoření.")
+            return redirect("create_swimmer")
+
+        conflicting_usernames = [
+            row["username"]
+            for row in preview["rows"]
+            if User.objects.filter(username=row["username"]).exists()
+        ]
+        if conflicting_usernames:
+            preview["errors"].extend(
+                {
+                    "row": "—",
+                    "message": f"Uživatelské jméno {username} mezitím začal používat jiný účet.",
+                }
+                for username in conflicting_usernames
+            )
+            preview["rows"] = [
+                row for row in preview["rows"]
+                if row["username"] not in conflicting_usernames
+            ]
+            preview["id"] = uuid.uuid4().hex
+            request.session[session_key] = preview
+            return render_page(
+                {
+                    **preview,
+                    "club": club,
+                    "valid_count": len(preview["rows"]),
+                    "invalid_count": len(
+                        {error["row"] for error in preview["errors"]}
+                    ),
+                }
+            )
+
+        credentials = []
+        try:
+            with transaction.atomic():
+                for row in preview["rows"]:
+                    user = User(
+                        username=row["username"],
+                        first_name=row["first_name"],
+                        last_name=row["last_name"],
+                        email=row["email"],
+                    )
+                    for _ in range(5):
+                        password = f"Sw!{secrets.token_urlsafe(18)}"
+                        try:
+                            validate_password(password, user=user)
+                        except DjangoValidationError:
+                            continue
+                        break
+                    else:
+                        raise RuntimeError(
+                            "Nepodařilo se vytvořit heslo splňující nastavené požadavky."
+                        )
+
+                    user.set_password(password)
+                    user.save()
+                    ProfilUctu.objects.create(
+                        uzivatel=user,
+                        vytvoril_uzivatel=request.user,
+                        vyzaduje_zmenu_hesla=True,
+                    )
+                    plavec = Plavec.objects.create(
+                        uzivatel=user,
+                        pohlavi=row["gender"],
+                        rok_narozeni=row["year"],
+                    )
+                    ClenstviKlubu.objects.create(
+                        klub=club,
+                        plavec=plavec,
+                        vytvoril_trener=trener,
+                        stav=StavClenstvi.AKTIVNI,
+                        zacatek_clenstvi=timezone.localdate(),
+                    )
+                    credentials.append(
+                        {
+                            "username": user.username,
+                            "password": password,
+                            "first_name": user.first_name,
+                            "last_name": user.last_name,
+                        }
+                    )
+        except IntegrityError:
+            messages.error(
+                request,
+                "Import se nepodařilo dokončit, protože některý účet mezitím vznikl. "
+                "Nahrajte CSV znovu pro aktuální kontrolu.",
+            )
+            return redirect("create_swimmer")
+
+        request.session.pop(session_key, None)
+        output = io.StringIO(newline="")
+        writer = csv.writer(output, delimiter=";")
+        writer.writerow(("uzivatelske_jmeno", "docasne_heslo", "jmeno", "prijmeni"))
+        for credential in credentials:
+            writer.writerow(
+                (
+                    credential["username"],
+                    credential["password"],
+                    _spreadsheet_safe(credential["first_name"]),
+                    _spreadsheet_safe(credential["last_name"]),
+                )
+            )
+
+        response = HttpResponse(
+            "\ufeff" + output.getvalue(),
+            content_type="text/csv; charset=utf-8",
+        )
+        response["Content-Disposition"] = (
+            'attachment; filename="plavci-pristupove-udaje.csv"'
+        )
+        response["Cache-Control"] = "no-store"
+        return response
+
+    if action == "create_one" and form.is_valid():
         with transaction.atomic():
             user = form.save(commit=False)
             user.save()
@@ -675,7 +1741,25 @@ def create_swimmer(request):
         )
         return redirect("create_swimmer")
 
-    return render(request, "zavody/create_swimmer.html", {"form": form})
+    preview = request.session.get(session_key)
+    if preview and timezone.now().timestamp() - preview.get("created_at", 0) > 900:
+        request.session.pop(session_key, None)
+        preview = None
+    if preview and preview.get("user_id") == request.user.pk:
+        preview["club"] = active_clubs.filter(pk=preview.get("club_id")).first()
+        preview["valid_count"] = len(preview.get("rows", []))
+        preview["invalid_count"] = len(
+            {error["row"] for error in preview.get("errors", [])}
+        )
+    else:
+        preview = None
+    return render_page(preview)
+
+
+def _spreadsheet_safe(value):
+    if value.startswith(("=", "+", "-", "@")):
+        return f"'{value}"
+    return value
 
 
 @login_required(login_url="login")

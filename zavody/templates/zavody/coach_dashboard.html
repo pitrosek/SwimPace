@@ -6,7 +6,7 @@
 <div class="container py-5">
     <div class="detail-header mb-4">
         <h1><i class="bi bi-speedometer2"></i> Přehled trenéra</h1>
-        <p class="mb-0">Vaše aktivní kluby a jejich plavci</p>
+        <p class="mb-0">Vaše aktivní kluby, závody a tréninky</p>
     </div>
 
     <div class="row g-3 mb-4">
@@ -54,6 +54,119 @@
         Nemáte přiřazený žádný aktivní klub. Obraťte se na administrátora.
     </div>
     {% endif %}
+
+    <div class="row g-4 mt-2">
+        <div class="col-lg-6">
+            <section class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h2 class="h5 mb-0">Nadcházející závody</h2>
+                    <a href="{% url 'trainer_races' %}" class="btn btn-sm btn-outline-primary">
+                        Všechny závody
+                    </a>
+                </div>
+                <div class="card-body">
+                    {% if upcoming_races %}
+                    <ul class="list-group list-group-flush">
+                        {% for race in upcoming_races %}
+                        <li class="list-group-item px-0">
+                            <strong>{{ race.nazev }}</strong>
+                            <span class="text-muted">· {{ race.klub.nazev }}</span><br>
+                            <span>{{ race.zacatek|date:"d.m.Y H:i" }} · {{ race.misto }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="text-muted mb-0">Zatím nejsou naplánované žádné závody.</p>
+                    {% endif %}
+                    {% if ongoing_races %}
+                    <h3 class="h6 mt-4">Probíhající</h3>
+                    <ul class="list-group list-group-flush">
+                        {% for race in ongoing_races %}
+                        <li class="list-group-item px-0">
+                            <strong>{{ race.nazev }}</strong> · {{ race.klub.nazev }}<br>
+                            {{ race.zacatek|date:"d.m.Y H:i" }}–{{ race.konec|date:"H:i" }}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                    {% if clubs %}
+                    <a href="{% url 'create_race' %}" class="btn btn-primary mt-3">
+                        Naplánovat závod
+                    </a>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+        <div class="col-lg-6">
+            <section class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h2 class="h5 mb-0">Plánované tréninky</h2>
+                    <a href="{% url 'trainer_trainings' %}" class="btn btn-sm btn-outline-primary">
+                        Všechny tréninky
+                    </a>
+                </div>
+                <div class="card-body">
+                    {% if upcoming_trainings %}
+                    <ul class="list-group list-group-flush">
+                        {% for training in upcoming_trainings %}
+                        <li class="list-group-item px-0">
+                            <strong>
+                                <a href="{% url 'trainer_training_detail' training.pk %}">
+                                    {{ training.nazev }}
+                                </a>
+                            </strong>
+                            <span class="text-muted">· {{ training.klub.nazev }}</span><br>
+                            <span>{{ training.zacatek|date:"d.m.Y H:i" }} · {{ training.misto|default:"Místo neuvedeno" }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="text-muted mb-0">Zatím nejsou naplánované žádné tréninky.</p>
+                    {% endif %}
+                    {% if ongoing_trainings %}
+                    <h3 class="h6 mt-4">Probíhající</h3>
+                    <ul class="list-group list-group-flush">
+                        {% for training in ongoing_trainings %}
+                        <li class="list-group-item px-0">
+                            <strong>
+                                <a href="{% url 'trainer_training_detail' training.pk %}">
+                                    {{ training.nazev }}
+                                </a>
+                            </strong>
+                            · {{ training.klub.nazev }}<br>
+                            {{ training.zacatek|date:"d.m.Y H:i" }}–{{ training.konec|date:"H:i" }}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                    {% if completed_trainings %}
+                    <h3 class="h6 mt-4">Proběhlé tréninky</h3>
+                    <ul class="list-group list-group-flush">
+                        {% for training in completed_trainings %}
+                        <li class="list-group-item px-0">
+                            <strong>
+                                <a href="{% url 'trainer_training_detail' training.pk %}">
+                                    {{ training.nazev }}
+                                </a>
+                            </strong>
+                            · {{ training.klub.nazev }}<br>
+                            {{ training.zacatek|date:"d.m.Y H:i" }}
+                            {% if training.skutecny_prubeh %}
+                            <p class="mb-0 mt-1">{{ training.skutecny_prubeh|linebreaksbr }}</p>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                    {% if clubs %}
+                    <a href="{% url 'create_training' %}" class="btn btn-primary mt-3">
+                        Naplánovat trénink
+                    </a>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+    </div>
 
     <div class="mt-4">
         <a href="{% url 'profile' %}" class="btn btn-outline-secondary">

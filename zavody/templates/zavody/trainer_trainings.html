@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+
+{% block title %}Tréninky klubu - SwimPace{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="d-flex justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="h2 mb-1">Tréninky v mých klubech</h1>
+            <p class="text-muted mb-0">Zobrazují se tréninky z klubů s vaším aktivním působením.</p>
+        </div>
+        <a href="{% url 'create_training' %}" class="btn btn-primary">Naplánovat trénink</a>
+    </div>
+
+    {% for section in training_sections %}
+    <section class="mb-5">
+        <h2 class="h4">{{ section.title }}</h2>
+        {% if section.trainings %}
+        <div class="row g-4">
+            {% for training in section.trainings %}
+            <div class="col-lg-6">
+                <article class="card h-100">
+                    <div class="card-body">
+                        <h3 class="h5">
+                            <a href="{% url 'trainer_training_detail' training.pk %}">
+                                {{ training.nazev }}
+                            </a>
+                        </h3>
+                        <p class="text-muted">{{ training.klub.nazev }}</p>
+                        <dl class="row mb-0">
+                            <dt class="col-sm-4">Začátek</dt>
+                            <dd class="col-sm-8">{{ training.zacatek|date:"d.m.Y H:i" }}</dd>
+                            <dt class="col-sm-4">Konec</dt>
+                            <dd class="col-sm-8">{{ training.konec|date:"d.m.Y H:i" }}</dd>
+                            <dt class="col-sm-4">Místo</dt>
+                            <dd class="col-sm-8">{{ training.misto|default:"Neuvedeno" }}</dd>
+                            {% if training.popis %}
+                            <dt class="col-sm-4">Popis</dt>
+                            <dd class="col-sm-8">{{ training.popis|linebreaksbr }}</dd>
+                            {% endif %}
+                        </dl>
+                        {% if training.plan %}
+                        <h4 class="h6 mt-3">Plán tréninku</h4>
+                        <p>{{ training.plan|linebreaksbr }}</p>
+                        {% endif %}
+                        {% if training.skutecny_prubeh %}
+                        <h4 class="h6 mt-3">Skutečný průběh</h4>
+                        <p>{{ training.skutecny_prubeh|linebreaksbr }}</p>
+                        {% endif %}
+                        <a href="{% url 'trainer_training_detail' training.pk %}" class="btn btn-outline-primary mt-2">
+                            {% if training.konec < now %}Docházka a skutečný průběh{% else %}Odpovědi plavců{% endif %}
+                        </a>
+                    </div>
+                </article>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted">Žádné tréninky.</p>
+        {% endif %}
+    </section>
+    {% endfor %}
+
+    <a href="{% url 'coach_dashboard' %}" class="btn btn-outline-secondary mt-4">Zpět na přehled</a>
+</div>
+{% endblock %}

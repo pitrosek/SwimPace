@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+
+{% block title %}Naplánovat trénink - SwimPace{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <section class="card">
+                <div class="card-header">
+                    <h1 class="h4 mb-0">Naplánovat trénink</h1>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted">
+                        Trénink uvidí trenéři s aktivním působením v klubu
+                        a plavci s aktivním členstvím.
+                    </p>
+                    <form method="post">
+                        {% csrf_token %}
+                        {{ form.as_p }}
+                        <button type="submit" class="btn btn-primary">Uložit trénink</button>
+                        <a href="{% url 'trainer_trainings' %}" class="btn btn-outline-secondary">
+                            Zpět na tréninky
+                        </a>
+                    </form>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,165 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ training.nazev }} - SwimPace{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="mb-4">
+        <h1 class="h2">{{ training.nazev }}</h1>
+        <p class="text-muted mb-0">
+            {{ training.klub.nazev }} · {{ training.zacatek|date:"d.m.Y H:i" }}–{{ training.konec|date:"H:i" }}
+            {% if training.misto %} · {{ training.misto }}{% endif %}
+        </p>
+        {% if training.popis %}<p class="mt-3">{{ training.popis|linebreaksbr }}</p>{% endif %}
+        {% if training.plan %}
+        <h2 class="h5 mt-3">Plán tréninku</h2>
+        <p>{{ training.plan|linebreaksbr }}</p>
+        {% endif %}
+        {% if training.skutecny_prubeh %}
+        <h2 class="h5 mt-3">Skutečný průběh</h2>
+        <p>{{ training.skutecny_prubeh|linebreaksbr }}</p>
+        {% endif %}
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-4">
+            <section class="card h-100">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Přijdou ({{ attending|length }})</h2>
+                </div>
+                <ul class="list-group list-group-flush">
+                    {% for swimmer in attending %}
+                    <li class="list-group-item">
+                        {{ swimmer.uzivatel.get_full_name|default:swimmer.uzivatel.username }}
+                    </li>
+                    {% empty %}
+                    <li class="list-group-item text-muted">Zatím nikdo nepotvrdil účast.</li>
+                    {% endfor %}
+                </ul>
+            </section>
+        </div>
+        <div class="col-md-4">
+            <section class="card h-100">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Nepřijdou ({{ not_attending|length }})</h2>
+                </div>
+                <ul class="list-group list-group-flush">
+                    {% for swimmer in not_attending %}
+                    <li class="list-group-item">
+                        {{ swimmer.uzivatel.get_full_name|default:swimmer.uzivatel.username }}
+                    </li>
+                    {% empty %}
+                    <li class="list-group-item text-muted">Nikdo neoznámil neúčast.</li>
+                    {% endfor %}
+                </ul>
+            </section>
+        </div>
+        <div class="col-md-4">
+            <section class="card h-100">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Bez odpovědi ({{ unanswered|length }})</h2>
+                </div>
+                <ul class="list-group list-group-flush">
+                    {% for swimmer in unanswered %}
+                    <li class="list-group-item">
+                        {{ swimmer.uzivatel.get_full_name|default:swimmer.uzivatel.username }}
+                    </li>
+                    {% empty %}
+                    <li class="list-group-item text-muted">Všichni plavci již odpověděli.</li>
+                    {% endfor %}
+                </ul>
+            </section>
+        </div>
+    </div>
+
+    {% if is_completed %}
+    <div class="row g-4 mt-2">
+        <div class="col-lg-5">
+            <section class="card h-100">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Zaznamenat skutečný průběh</h2>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="save_report">
+                        {{ report_form.as_p }}
+                        <button type="submit" class="btn btn-primary">
+                            Uložit průběh tréninku
+                        </button>
+                    </form>
+                </div>
+            </section>
+        </div>
+        <div class="col-lg-7">
+            <section class="card">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Skutečná docházka</h2>
+                </div>
+                <div class="card-body">
+                    {% if attendance_rows %}
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="save_attendance">
+                        {{ attendance_formset.management_form }}
+                        {% if attendance_formset.non_form_errors %}
+                        <div class="alert alert-danger" role="alert">
+                            {{ attendance_formset.non_form_errors }}
+                        </div>
+                        {% endif %}
+                        <div class="table-responsive">
+                            <table class="table align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Plavec</th>
+                                        <th>Odpověď před tréninkem</th>
+                                        <th>Skutečná účast</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for row in attendance_rows %}
+                                    <tr>
+                                        <td>
+                                            {{ row.swimmer.uzivatel.get_full_name|default:row.swimmer.uzivatel.username }}
+                                            {{ row.form.plavec_id }}
+                                        </td>
+                                        <td>
+                                            {% if row.swimmer.pk in attending_ids %}
+                                            <span class="text-success">Přijdu</span>
+                                            {% elif row.swimmer.pk in not_attending_ids %}
+                                            <span class="text-danger">Nepřijdu</span>
+                                            {% else %}
+                                            <span class="text-muted">Bez odpovědi</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {{ row.form.stav }}
+                                            {{ row.form.stav.errors }}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <button type="submit" class="btn btn-primary">
+                            Uložit docházku
+                        </button>
+                    </form>
+                    {% else %}
+                    <p class="text-muted mb-0">V době tréninku neměl klub aktivní členy.</p>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+    </div>
+    {% else %}
+    <div class="alert alert-info mt-4" role="status">
+        Skutečný průběh a docházku bude možné zaznamenat po skončení tréninku.
+    </div>
+    {% endif %}
+
+    <a href="{% url 'trainer_trainings' %}" class="btn btn-outline-secondary mt-4">
+        Zpět na tréninky
+    </a>
+</div>
+{% endblock %}
