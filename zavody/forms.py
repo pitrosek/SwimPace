@@ -9,7 +9,7 @@ from django.contrib.auth.models import User
 from django.db import transaction
 from django.core.exceptions import ValidationError
 from django.core.validators import EmailValidator
-from django.forms import formset_factory, inlineformset_factory
+from django.forms import BaseInlineFormSet, formset_factory, inlineformset_factory
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -104,6 +104,11 @@ class KlubovyTerminFormMixin:
 
 
 class VytvoritZavodForm(KlubovyTerminFormMixin, forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.fields["klub"].disabled = True
+
     class Meta:
         model = Zavod
         fields = (
@@ -161,15 +166,89 @@ class DisciplinyZavoduForm(forms.ModelForm):
             "nazev"
         )
 
+    def _get_validation_exclusions(self):
+        exclude = super()._get_validation_exclusions()
+        exclude.add("poradi")
+        return exclude
+
+
+class DisciplinyZavoduFormSetBase(BaseInlineFormSet):
+    protected_fields = (
+        "disciplina",
+        "vekova_kategorie",
+        "kategorie_pohlavi",
+    )
+
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+
+        seen_orders = set()
+        seen_categories = set()
+        for form in self.forms:
+            if not form.cleaned_data:
+                continue
+
+            if form.instance.pk:
+                discipline = DisciplinyZavodu.objects.get(pk=form.instance.pk)
+                has_registrations_or_results = (
+                    discipline.registrace.exists() or discipline.casti.exists()
+                )
+                if has_registrations_or_results:
+                    if form.cleaned_data.get("DELETE"):
+                        form.add_error(
+                            None,
+                            "Disciplínu s přihláškami nebo výsledky nelze odstranit.",
+                        )
+                        continue
+
+                    if any(
+                        form.cleaned_data.get(field) != getattr(discipline, field)
+                        for field in self.protected_fields
+                    ):
+                        form.add_error(
+                            None,
+                            "Disciplínu ani její věkovou či pohlavní kategorii nelze "
+                            "měnit, pokud už má přihlášky nebo výsledky.",
+                        )
+
+            if form.cleaned_data.get("DELETE"):
+                continue
+
+            order = form.cleaned_data["poradi"]
+            if order in seen_orders:
+                form.add_error("poradi", "Pořadí disciplíny musí být jedinečné.")
+            seen_orders.add(order)
+
+            category = (
+                form.cleaned_data["disciplina"],
+                form.cleaned_data["vekova_kategorie"],
+                form.cleaned_data["kategorie_pohlavi"],
+            )
+            if category in seen_categories:
+                form.add_error(
+                    None,
+                    "Tato disciplína a kategorie už jsou v závodě uvedené.",
+                )
+            seen_categories.add(category)
+
+        if not any(
+            form.cleaned_data and not form.cleaned_data.get("DELETE")
+            for form in self.forms
+        ):
+            raise ValidationError("Závod musí obsahovat alespoň jednu disciplínu.")
+
 
 DisciplinyZavoduFormSet = inlineformset_factory(
     Zavod,
     DisciplinyZavodu,
     form=DisciplinyZavoduForm,
+    formset=DisciplinyZavoduFormSetBase,
     extra=0,
     can_delete=True,
     min_num=1,
-    validate_min=True,
+    validate_min=False,
     max_num=50,
 )
 

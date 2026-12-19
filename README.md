@@ -184,15 +184,17 @@ Trenér při vytváření závodu vyplní:
 - popis nebo poznámku,
 - disciplíny závodu.
 
-Závod patří klubu a eviduje trenéra, který ho vytvořil.
+Závod patří klubu a eviduje trenéra, který ho vytvořil. Oprávněný trenér může
+závod upravit do jeho začátku; po startu se údaje závodu zamknou. Klub závodu
+nelze při úpravě převést jinam.
 
 ### Stav závodu
 Stav se určuje **automaticky podle data a času**, neukládá se ručně:
 
 | Stav | Význam | Co lze dělat |
 |---|---|---|
-| **Nadcházející** | závod ještě nezačal | detail, přihlášení plavců |
-| **Probíhající** | závod začal, ještě neskončil | detail, výsledky zatím nelze zadávat |
+| **Nadcházející** | závod ještě nezačal | detail, úprava závodu, přihlášení plavců |
+| **Probíhající** | závod začal, ještě neskončil | detail, výsledky zatím nelze zadávat; údaje závodu jsou uzamčené |
 | **Ukončený** | závod skončil | zadání / úprava a zobrazení výsledků |
 
 > Výsledky lze zapisovat až po skončení závodu. Pro zadání starších závodů bude možnost „závod již proběhl“, ale ta nesmí umožnit zápis výsledků u budoucího závodu.
@@ -246,7 +248,17 @@ kategorii konkrétního závodu.
 
 Po vytvoření závodu může trenér před jeho začátkem přihlašovat plavce do jeho
 disciplín. Kontroluje se aktivní členství ve správném klubu a věková i pohlavní
-kategorie.
+kategorie. Do začátku závodu lze upravit jeho základní údaje i seznam disciplín.
+Disciplínu s přihláškami nebo výsledky nelze odstranit ani změnit její disciplínu
+či věkovou/pohlavní kategorii; její pořadí a plánovaný začátek zůstávají
+upravitelné. Pokud už jsou přihlášení plavci, nelze změnit kalendářní rok
+závodu, podle kterého se určuje jejich věk.
+
+Z dashboardu plavce lze otevřít detail závodu se všemi disciplínami a všemi
+přihlášenými plavci. Detail tréninku zobrazuje trenéra, který jej vytvořil,
+plán a seznam plavců, kteří účast potvrdili; po skončení ukazuje skutečný
+průběh tréninku, přítomné plavce a vlastní docházku. Přístup k detailům je
+omezen na plavce s aktivním členstvím v klubu dané akce.
 
 ---
 
@@ -395,10 +407,16 @@ zaznamená skutečný průběh a docházku, která je oddělená od předběžn�
   termíny jsou viditelné v jeho dashboardu a v přehledu plavce jeho klubů.
 - trenér může při vytváření závodu vybrat disciplíny a jejich věkové i pohlavní
   kategorie; seznam závodů zobrazuje vybrané disciplíny.
+- trenér může do začátku upravovat závod ve svém aktivním klubu; disciplíny
+  s přihláškami nebo výsledky jsou chráněné před odstraněním a změnou kategorie;
+  při přihláškách se nemění ani kalendářní rok závodu.
 - katalog obsahuje individuální disciplíny a věkové rozsahy včetně masters;
   štafety zatím nejsou zahrnuté.
 - trenér může do závodu přihlašovat způsobilé plavce svého klubu před jeho
   začátkem a zadat výsledky po jeho skončení; zveřejněné výsledky vidí plavec.
+- plavec může rozkliknout závod a zobrazit všechny jeho disciplíny a přihlášené
+  plavce; v detailu tréninku vidí trenéra, potvrzené účastníky a po skončení
+  zaznamenanou skutečnou docházku.
 - plavec může u nadcházejícího tréninku uložit nebo změnit odpověď na účast;
   trenér vidí odpovědi v detailu tréninku oddělené podle stavu.
 - závody a tréninky se v přehledech dělí na nadcházející, probíhající a

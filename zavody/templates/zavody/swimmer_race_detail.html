@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ race.nazev }} - SwimPace{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <h1 class="h2">{{ race.nazev }}</h1>
+            <p class="text-muted mb-0">
+                {{ race.klub.nazev }} · {{ race.zacatek|date:"d.m.Y H:i" }}–{{ race.konec|date:"H:i" }}
+            </p>
+        </div>
+        <a href="{% url 'swimmer_dashboard' %}" class="btn btn-outline-secondary">Zpět na přehled</a>
+    </div>
+
+    <section class="card mb-4">
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-3">Místo</dt>
+                <dd class="col-sm-9">{{ race.misto }}</dd>
+                <dt class="col-sm-3">Bazén</dt>
+                <dd class="col-sm-9">{{ race.delka_bazenu_m }} m</dd>
+                {% if race.popis %}
+                <dt class="col-sm-3">Informace</dt>
+                <dd class="col-sm-9">{{ race.popis|linebreaksbr }}</dd>
+                {% endif %}
+            </dl>
+        </div>
+    </section>
+
+    <h2 class="h4 mb-3">Disciplíny a přihlášení plavci</h2>
+    {% for discipline in disciplines %}
+    <section class="card mb-3">
+        <div class="card-header">
+            <h3 class="h5 mb-0">
+                {{ discipline.poradi }}. {{ discipline.disciplina.nazev }}
+                <span class="fw-normal">
+                    · {{ discipline.vekova_kategorie.nazev }}
+                    {% if discipline.kategorie_pohlavi %}
+                    · {{ discipline.get_kategorie_pohlavi_display }}
+                    {% endif %}
+                </span>
+            </h3>
+            {% if discipline.planovany_zacatek %}
+            <p class="mb-0 mt-1">{{ discipline.planovany_zacatek|date:"d.m.Y H:i" }}</p>
+            {% endif %}
+        </div>
+        <div class="card-body">
+            {% if discipline.aktivni_registrace %}
+            <ul class="mb-0">
+                {% for registration in discipline.aktivni_registrace %}
+                <li>
+                    {% if registration.plavec %}
+                    {{ registration.plavec.uzivatel.get_full_name|default:registration.plavec.uzivatel.username }}
+                    {% elif registration.stafeta %}
+                    {{ registration.stafeta.nazev }} ({{ registration.stafeta.klub.nazev }})
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-muted mb-0">Zatím není přihlášený žádný plavec.</p>
+            {% endif %}
+        </div>
+    </section>
+    {% empty %}
+    <p class="text-muted">K závodu zatím nejsou přidané žádné disciplíny.</p>
+    {% endfor %}
+</div>
+{% endblock %}

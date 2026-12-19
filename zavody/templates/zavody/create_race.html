@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Naplánovat závod - SwimPace{% endblock %}
+{% block title %}{% if is_edit %}Upravit závod{% else %}Naplánovat závod{% endif %} - SwimPace{% endblock %}
 
 {% block content %}
 <div class="container py-5">
@@ -8,13 +8,26 @@
         <div class="col-lg-8">
             <section class="card">
                 <div class="card-header">
-                    <h1 class="h4 mb-0">Naplánovat závod</h1>
+                    <h1 class="h4 mb-0">
+                        {% if is_edit %}Upravit závod{% else %}Naplánovat závod{% endif %}
+                    </h1>
                 </div>
                 <div class="card-body">
+                    {% if is_edit %}
+                    <p class="text-muted">
+                        Upravujete závod {{ race.nazev }}. Klub závodu nelze měnit.
+                        Závod lze upravit pouze před jeho začátkem.
+                    </p>
+                    <p class="text-muted">
+                        Disciplínu s přihláškami nebo výsledky nelze odstranit ani změnit
+                        její disciplínu či kategorii. Její pořadí a plánovaný začátek upravit lze.
+                    </p>
+                    {% else %}
                     <p class="text-muted">
                         Závod bude viditelný trenérům s aktivním působením v klubu
                         a plavcům s aktivním členstvím.
                     </p>
+                    {% endif %}
                     <form method="post">
                         {% csrf_token %}
                         {{ form.as_p }}
@@ -57,10 +70,18 @@
                             doplnit v administraci před vytvořením závodu.
                         </p>
                         {% endif %}
-                        <button type="submit" class="btn btn-primary">Uložit závod</button>
+                        <button type="submit" class="btn btn-primary">
+                            {% if is_edit %}Uložit změny{% else %}Uložit závod{% endif %}
+                        </button>
+                        {% if is_edit %}
+                        <a href="{% url 'trainer_race_detail' race.pk %}" class="btn btn-outline-secondary">
+                            Zrušit
+                        </a>
+                        {% else %}
                         <a href="{% url 'trainer_races' %}" class="btn btn-outline-secondary">
                             Zpět na závody
                         </a>
+                        {% endif %}
                     </form>
                 </div>
             </section>

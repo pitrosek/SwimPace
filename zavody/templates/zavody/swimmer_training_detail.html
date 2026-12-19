@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ training.nazev }} - SwimPace{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <h1 class="h2">{{ training.nazev }}</h1>
+            <p class="text-muted mb-0">
+                {{ training.klub.nazev }} · {{ training.zacatek|date:"d.m.Y H:i" }}–{{ training.konec|date:"H:i" }}
+            </p>
+        </div>
+        <a href="{% url 'swimmer_dashboard' %}" class="btn btn-outline-secondary">Zpět na přehled</a>
+    </div>
+
+    <section class="card mb-4">
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-3">Trenér</dt>
+                <dd class="col-sm-9">
+                    {{ training.vytvoril_trener.uzivatel.get_full_name|default:training.vytvoril_trener.uzivatel.username }}
+                </dd>
+                {% if training.misto %}
+                <dt class="col-sm-3">Místo</dt>
+                <dd class="col-sm-9">{{ training.misto }}</dd>
+                {% endif %}
+                {% if training.popis %}
+                <dt class="col-sm-3">Informace</dt>
+                <dd class="col-sm-9">{{ training.popis|linebreaksbr }}</dd>
+                {% endif %}
+                {% if training.plan %}
+                <dt class="col-sm-3">Plán tréninku</dt>
+                <dd class="col-sm-9">{{ training.plan|linebreaksbr }}</dd>
+                {% endif %}
+                {% if is_completed and training.skutecny_prubeh %}
+                <dt class="col-sm-3">Skutečný průběh</dt>
+                <dd class="col-sm-9">{{ training.skutecny_prubeh|linebreaksbr }}</dd>
+                {% endif %}
+            </dl>
+        </div>
+    </section>
+
+    {% if is_completed %}
+    <section class="card mb-4">
+        <div class="card-header">
+            <h2 class="h5 mb-0">Skutečně přítomní</h2>
+        </div>
+        <div class="card-body">
+            {% if attended_swimmers %}
+            <ul class="mb-0">
+                {% for swimmer in attended_swimmers %}
+                <li>{{ swimmer.uzivatel.get_full_name|default:swimmer.uzivatel.username }}</li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-muted mb-0">Trenér zatím nezaznamenal přítomné plavce.</p>
+            {% endif %}
+            <p class="mt-3 mb-0">
+                <strong>Moje docházka:</strong>
+                {% if my_attendance %}{{ my_attendance.get_stav_display }}
+                {% else %}Trenér ji zatím nezaznamenal.{% endif %}
+            </p>
+        </div>
+    </section>
+    {% else %}
+    <section class="card mb-4">
+        <div class="card-header">
+            <h2 class="h5 mb-0">Účast potvrdili</h2>
+        </div>
+        <div class="card-body">
+            {% if attending_swimmers %}
+            <ul class="mb-0">
+                {% for swimmer in attending_swimmers %}
+                <li>{{ swimmer.uzivatel.get_full_name|default:swimmer.uzivatel.username }}</li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-muted mb-0">Zatím nikdo nepotvrdil účast.</p>
+            {% endif %}
+        </div>
+    </section>
+    <section class="card">
+        <div class="card-body">
+            <p>
+                <strong>Moje odpověď:</strong>
+                {% if my_response == "prijdu" %}Přijdu
+                {% elif my_response == "neprijdu" %}Nepřijdu
+                {% else %}Zatím bez odpovědi{% endif %}
+            </p>
+            <div class="d-flex gap-2">
+                <form method="post" action="{% url 'respond_to_training' training.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="odpoved" value="prijdu">
+                    <button type="submit" class="btn btn-outline-success">Přijdu</button>
+                </form>
+                <form method="post" action="{% url 'respond_to_training' training.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="odpoved" value="neprijdu">
+                    <button type="submit" class="btn btn-outline-danger">Nepřijdu</button>
+                </form>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

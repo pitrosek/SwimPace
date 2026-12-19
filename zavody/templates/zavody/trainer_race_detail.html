@@ -11,7 +11,12 @@
                 {{ race.klub.nazev }} · {{ race.zacatek|date:"d.m.Y H:i" }} · {{ race.misto }}
             </p>
         </div>
-        <a href="{% url 'trainer_races' %}" class="btn btn-outline-secondary">Zpět na závody</a>
+        <div class="d-flex gap-2">
+            {% if can_edit_race %}
+            <a href="{% url 'edit_race' race.pk %}" class="btn btn-primary">Upravit závod</a>
+            {% endif %}
+            <a href="{% url 'trainer_races' %}" class="btn btn-outline-secondary">Zpět na závody</a>
+        </div>
     </div>
 
     {% if can_edit_results %}
