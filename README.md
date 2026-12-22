@@ -57,6 +57,8 @@ Administrátor vytvoří klub a trenérský účet
 ### 🧑‍🏫 Trenér
 - může působit ve více klubech, pokud ho tam přiřadí administrátor,
 - vytváří účty plavců a jejich členství pouze ve svých aktivních klubech,
+- může ukončit členství plavce ve svém klubu; účet ani historie závodů se
+  nesmažou,
 - nastaví plavci dočasné heslo, které si plavec při prvním přihlášení změní,
 - vytváří závody pro svůj klub a přidává k nim disciplíny,
 - přihlašuje plavce na disciplíny,
@@ -144,6 +146,10 @@ bude pokračovat do aplikace. Trenér vidí ve formuláři pouze své aktivní k
 Požadavky na dočasné heslo i validační chyby se zobrazují česky. Profil uživatele
 zobrazuje jeho klubová členství a působení trenéra.
 
+Trenér může aktivní členství plavce ve svém klubu ukončit k dnešnímu dni.
+Účet plavce, jeho výsledky a členství v jiných klubech zůstávají zachované;
+plavec už ale z ukončeného členství nezíská přístup k datům tohoto klubu.
+
 Trenér může také nahrát CSV se sloupci
 `jmeno;prijmeni;rok_narozeni;pohlavi` a volitelnými sloupci
 `uzivatelske_jmeno;email`. Import podporuje UTF-8, čárku nebo středník a
@@ -208,11 +214,11 @@ katalog v administraci; trenér při vytváření závodu disciplíny nevytvář
 ale vybírá je z aktivních položek katalogu.
 
 - **Individuální:** 50 / 100 / 200 / 400 / 800 / 1500 m volný způsob, 50 / 100 / 200 m znak, prsa a motýlek, 200 / 400 m polohový závod
-- **Štafety:** 4 × 50 m a 4 × 100 m volný způsob, polohové štafety, mužské / ženské / smíšené
 
 Model `Disciplina`: kód, název, délka, styl (stabilní interní hodnota,
-např. `volny_zpusob`; český název jen pro zobrazení), typ (individuální /
-štafeta), aktivní.
+např. `volny_zpusob`; český název jen pro zobrazení), typ a aktivní stav.
+Aktuálně používaný katalog obsahuje individuální disciplíny; štafetové
+disciplíny budou součástí budoucího rozšíření.
 
 Osobní pohlaví a soutěžní kategorie jsou odlišné údaje. U plavce a trenéra se
 eviduje osobní údaj `pohlavi`; u konkrétní disciplíny závodu se eviduje
@@ -230,9 +236,9 @@ Zavod -> DisciplinyZavodu -> Disciplina
 pohlavní kategorii a povinnou věkovou kategorii. Pro disciplínu bez věkového
 omezení se použije explicitní kategorie „Bez věkového omezení“.
 
-Každá disciplína závodu může mít jednu nebo více částí přes `CastZavodu`:
-rozplavbu, semifinále nebo finále. Tím lze zaznamenat výsledek plavce nebo
-štafety v jednotlivých částech závodu.
+Současný závodní workflow pracuje s finálovou částí individuálních disciplín.
+Podpora více částí přes `CastZavodu` (rozplavby, semifinále a finále) a výsledků
+štafet je plánována jako budoucí rozšíření.
 
 Formulář závodu umožňuje vybrat disciplínu, věkovou kategorii, pohlavní
 kategorii a pořadí; další řádky lze přidávat podle potřeby.
@@ -248,7 +254,10 @@ kategorii konkrétního závodu.
 
 Po vytvoření závodu může trenér před jeho začátkem přihlašovat plavce do jeho
 disciplín. Kontroluje se aktivní členství ve správném klubu a věková i pohlavní
-kategorie. Do začátku závodu lze upravit jeho základní údaje i seznam disciplín.
+kategorie; formulář zobrazuje pouze způsobilé plavce. U každé přihlášky může
+trenér volitelně uvést číslo rozplavby a přihlášený čas. Po závodě se skutečný
+výsledný čas ukládá odděleně a trenér v tabulce vidí oba časy. Do začátku závodu
+lze upravit jeho základní údaje i seznam disciplín.
 Disciplínu s přihláškami nebo výsledky nelze odstranit ani změnit její disciplínu
 či věkovou/pohlavní kategorii; její pořadí a plánovaný začátek zůstávají
 upravitelné. Pokud už jsou přihlášení plavci, nelze změnit kalendářní rok
@@ -264,22 +273,17 @@ omezen na plavce s aktivním členstvím v klubu dané akce.
 
 ## 📝 Registrace a výsledky
 
-Registrace na závod **není** výsledek – jsou to dvě oddělené věci.
+Registrace na závod **není** výsledek – jsou to dvě oddělené věci. Současný
+workflow umožňuje trenérovi přihlašovat na disciplíny jednotlivé plavce.
 
-**Registrace:** disciplína závodu, buď plavec, nebo štafeta, stav
-(`přihlášen` / `odhlášen` / `nenastoupil`), trenér, který ji vytvořil, datum
-vytvoření a úpravy. Registrace musí obsahovat právě jednoho účastníka:
-`plavec_id` nebo `stafeta_id`. Stejný účastník může být do stejné disciplíny
-přihlášen pouze jednou.
+**Registrace:** disciplína závodu, plavec, stav (`přihlášen` / `odhlášen` /
+`nenastoupil`), trenér, který ji vytvořil, datum vytvoření a úpravy. Stejný
+plavec může být do stejné disciplíny přihlášen pouze jednou. Trenér může
+volitelně zadat číslo rozplavby a přihlášený čas.
 
-**Štafeta:** patří ke klubu a závodu a obsahuje uspořádaný seznam plavců
-v entitě `ClenStafety`. Počet členů a jejich způsobilost se kontrolují podle
-typu štafety.
-
-**Výsledek:** registrace, část závodu, dráha, stav (`platný` / `nedokončil` /
-`diskvalifikován` / `bez výsledku`), čas, umístění, body, poznámka, trenér,
-který výsledek zadal, a datum poslední úpravy. Jedna registrace může mít
-samostatný výsledek v rozplavbě, semifinále i finále.
+**Výsledek:** pro individuální finálovou část se ukládá čas, umístění, body,
+poznámka, trenér, který výsledek zadal, a datum poslední úpravy. Skutečný
+výsledný čas je oddělený od přihlášeného času.
 
 **Čas** se ukládá jako počet setin sekundy (`1:04.37` → `6437`) a při zobrazení se formátuje zpět. **Umístění** může aplikace dopočítat podle časů v disciplíně; trenér ho může ručně opravit (shodný čas, diskvalifikace, oficiální výsledky).
 
@@ -375,14 +379,16 @@ zaznamená skutečný průběh a docházku, která je oddělená od předběžn�
 - Přihlásit lze pouze plavce s aktivním členstvím v klubu závodu.
 - Výsledky může zadávat pouze oprávněný trenér; zápis až po skončení závodu
   se musí vynutit aplikační logikou.
-- Registrace obsahuje právě jednoho účastníka: plavce nebo štafetu.
+- Aktuální registrace obsahuje jednoho plavce; registrace štafet je budoucí
+  rozšíření.
 - Disciplína musí patřit ke konkrétnímu závodu; registrace i výsledek mají
   databázové unikátní omezení.
 - Čas se ukládá v nezáporných setinách sekundy; umístění a body mají validované
   rozsahy.
 - Konec závodu, členství a působení trenéra musí následovat po jejich začátku.
-- Model obsahuje omezení pořadí intervalů, ale nepřekrývání aktivních členství
-  a působení je nutné doplnit aplikační kontrolou a testy.
+- Model obsahuje omezení pořadí intervalů a validace členství odmítá
+  překrývající se období stejného plavce ve stejném klubu. Překryvy působení
+  trenéra a ochrana před souběžným zápisem je ještě potřeba dořešit.
 - Oprávnění mezi kluby musí být pokryta testy povoleného i zakázaného přístupu.
 
 ---
@@ -394,8 +400,8 @@ zaznamená skutečný průběh a docházku, která je oddělená od předběžn�
 - nové Django modely odpovídají soukromému klubovému workflow,
 - modely podporují profily plavce a trenéra, více klubových působení trenéra
   a historická členství plavců,
-- závody, disciplíny závodu, části závodu, registrace, štafety, výsledky,
-  tréninky a docházka mají připravené modely,
+- závody, individuální disciplíny závodu, registrace plavců, finálové
+  výsledky, tréninky a docházka mají připravené modely,
 - věková kategorie disciplíny závodu je povinná; pro neomezený věk existuje
   explicitní kategorie,
 - projekt lze spustit přes Docker Compose s Django a MariaDB,
@@ -432,8 +438,10 @@ superuživateli; běžné účty používají nové role-specific stránky. Záv
 workflow podporuje individuální disciplíny, přihlášení plavců a výsledky
 finálové části; štafety a vícekolové výsledky zůstávají dalším rozšířením.
 Dashboardy rozlišují stav akcí podle času a zobrazují historii tréninků a
-zveřejněné výsledky. Úplná náhrada prototypových stránek a důkladnější testy
-klubové izolace napříč všemi částmi aplikace jsou stále potřeba.
+zveřejněné výsledky; profil plavce navíc odděluje odpovědi na skončené tréninky
+od skutečné docházky zapsané trenérem. Úplná náhrada prototypových stránek a
+důkladnější testy klubové izolace napříč všemi částmi aplikace jsou stále
+potřeba.
 Nová aplikační logika zatím nebyla samostatně ověřena proti MariaDB; automatické
 testy běží na SQLite. Migrace 0003–0005 proto zůstávají k ověření proti cílové
 MariaDB.
@@ -451,12 +459,11 @@ MariaDB.
 - [ ] 7. Vynutit a otestovat izolaci dat mezi kluby ve všech pohledech
 - [x] 8. Napojit katalog disciplín a výběr disciplín na závod
 - [x] 9a. Přidat individuální přihlašování plavců na disciplíny
-- [ ] 9b. Přidat sestavování a přihlašování štafet
 - [x] 10a. Zadávat a zobrazovat výsledky finálové části závodu
-- [ ] 10b. Rozšířit výsledky na rozplavby a semifinále
 - [x] 11. Přidat základní plánování tréninků, jejich obsahu a klubového rozvrhu
 - [x] 12. Přidat odpovědi plavců na plánované tréninky
-- [x] 13. Doplnit stavové přehledy, skutečnou docházku a historii tréninků
+- [x] 13. Doplnit stavové přehledy, skutečnou docházku, její přehled v profilu
+  plavce a historii tréninků
 - [ ] 14. Rozšířit dashboard plavce o historii výkonů a osobní rekordy
 - [ ] 15. Doplnit testy oprávnění, klubových intervalů a závodního workflow
 - [ ] 16. Dokončit validace, přístupnost a responzivní UI
@@ -464,6 +471,13 @@ MariaDB.
 
 ### 🚀 Budoucí rozšíření
 
+- import programu závodu ze souboru (například rozpisu ČSPS): trenér nahraje
+  soubor a aplikace z něj předvyplní program závodu, zejména disciplíny a jejich
+  pořadí; konkrétní podporované formáty a rozsah importovaných údajů se určí
+  až při budoucí implementaci,
+- sestavování a přihlašování štafet, včetně ověření jejich složení,
+- výsledky rozplaveb a semifinále individuálních disciplín a vícekolové
+  výsledky štafet včetně jejich rozplaveb a finále,
 - pozvánky plavcům (pokud nahradí nebo doplní vytváření účtů trenérem),
 - notifikace
 - chat mezi trenérem a plavcem

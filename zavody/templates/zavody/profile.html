@@ -136,6 +136,7 @@
                                                 <th>Plavec</th>
                                                 <th>Klub</th>
                                                 <th>Rok narození</th>
+                                                <th>Akce</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -153,6 +154,15 @@
                                                     >{{ membership.klub.nazev }}</button>
                                                 </td>
                                                 <td>{{ membership.plavec.rok_narozeni }}</td>
+                                                <td>
+                                                    <form method="post" action="{% url 'end_swimmer_membership' membership.pk %}"
+                                                        onsubmit="return confirm('Opravdu chcete ukončit členství tohoto plavce v klubu k dnešnímu dni? Účet a historie zůstanou zachované.');">
+                                                        {% csrf_token %}
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                            Odebrat z klubu
+                                                        </button>
+                                                    </form>
+                                                </td>
                                             </tr>
                                             {% endfor %}
                                         </tbody>
@@ -252,6 +262,93 @@
             </div>
         </div>
     </div>
+    {% if swimmer_attendance %}
+    <section class="card mt-4">
+        <div class="card-header">
+            <i class="bi bi-calendar-check"></i> Docházka na tréninky
+        </div>
+        <div class="card-body">
+            <h2 class="h6">Odpovědi na skončené tréninky</h2>
+            <div class="row g-3 mb-4">
+                <div class="col-sm-6">
+                    <div class="info-box">
+                        <strong>Přijdu</strong><br>
+                        <span class="fs-4">{{ swimmer_attendance.prijdu_count }}</span>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="info-box">
+                        <strong>Nepřijdu</strong><br>
+                        <span class="fs-4">{{ swimmer_attendance.neprijdu_count }}</span>
+                    </div>
+                </div>
+            </div>
+            <p class="small text-muted">
+                Počty výše vycházejí z odpovědí na skončené tréninky.
+                Skutečnou účast níže označuje trenér.
+            </p>
+
+            <div class="row g-4">
+                <div class="col-lg-6">
+                    <h2 class="h6">Tréninky, na které jste přišel/přišla</h2>
+                    {% if swimmer_attendance.attended_trainings %}
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Trénink</th>
+                                    <th>Klub</th>
+                                    <th>Datum</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for attendance in swimmer_attendance.attended_trainings %}
+                                <tr>
+                                    <td>{{ attendance.trenink.nazev }}</td>
+                                    <td>{{ attendance.trenink.klub.nazev }}</td>
+                                    <td>{{ attendance.trenink.zacatek|date:"d.m.Y H:i" }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted">Zatím není zaznamenán žádný trénink s vaší účastí.</p>
+                    {% endif %}
+                </div>
+                <div class="col-lg-6">
+                    <h2 class="h6">Tréninky, na které jste nepřišel/nepřišla</h2>
+                    {% if swimmer_attendance.missed_trainings %}
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Trénink</th>
+                                    <th>Klub</th>
+                                    <th>Datum</th>
+                                    <th>Stav</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for attendance in swimmer_attendance.missed_trainings %}
+                                <tr>
+                                    <td>{{ attendance.trenink.nazev }}</td>
+                                    <td>{{ attendance.trenink.klub.nazev }}</td>
+                                    <td>{{ attendance.trenink.zacatek|date:"d.m.Y H:i" }}</td>
+                                    <td>{{ attendance.get_stav_display }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted">Zatím není zaznamenán žádný trénink bez vaší účasti.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </section>
+    {% endif %}
 </div>
 
 {% for club in profile_clubs %}

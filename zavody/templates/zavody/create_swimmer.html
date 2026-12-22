@@ -14,12 +14,110 @@
                     <p>Plavec bude při prvním přihlášení vyzván ke změně dočasného hesla.</p>
                     <form method="post">
                         {% csrf_token %}
+                        <input type="hidden" name="action" value="create_one">
                         {{ form.as_p }}
                         <button type="submit" class="btn btn-primary">Vytvořit účet a členství</button>
                         <a href="{% url 'profile' %}" class="btn btn-secondary">Zpět</a>
                     </form>
                 </div>
             </div>
+
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Hromadné vytvoření účtů z CSV</h2>
+                </div>
+                <div class="card-body">
+                    <p>
+                        CSV musí obsahovat sloupce
+                        <code>jmeno;prijmeni;rok_narozeni;pohlavi</code>.
+                        Volitelné sloupce jsou
+                        <code>uzivatelske_jmeno</code> a <code>email</code>.
+                        Pohlaví zadejte jako <code>muz</code>, <code>zena</code>
+                        nebo <code>neuvedeno</code>. Oddělovačem může být čárka
+                        nebo středník.
+                    </p>
+                    <p class="small text-muted">
+                        Nejvýše 500 plavců v jednom souboru. Pokud uživatelské
+                        jméno vynecháte, aplikace jej vytvoří automaticky.
+                    </p>
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="preview_csv">
+                        {{ csv_form.as_p }}
+                        <button type="submit" class="btn btn-outline-primary">
+                            Zkontrolovat CSV
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            {% if csv_preview %}
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h2 class="h5 mb-0">Kontrola importu — {{ csv_preview.club.nazev }}</h2>
+                </div>
+                <div class="card-body">
+                    <p>
+                        Připravené účty:
+                        <strong>{{ csv_preview.valid_count }}</strong>
+                        {% if csv_preview.errors %}
+                        · Chybné řádky: <strong>{{ csv_preview.invalid_count }}</strong>
+                        {% endif %}
+                    </p>
+
+                    {% if csv_preview.rows %}
+                    <div class="table-responsive mb-3">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Řádek</th>
+                                    <th>Uživatelské jméno</th>
+                                    <th>Jméno</th>
+                                    <th>Rok narození</th>
+                                    <th>Pohlaví</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in csv_preview.rows %}
+                                <tr>
+                                    <td>{{ row.source_row }}</td>
+                                    <td>{{ row.username }}</td>
+                                    <td>{{ row.first_name }} {{ row.last_name }}</td>
+                                    <td>{{ row.year }}</td>
+                                    <td>{{ row.gender }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% endif %}
+
+                    {% if csv_preview.errors %}
+                    <h3 class="h6">Řádky, které nebyly zařazeny do importu</h3>
+                    <ul class="text-danger">
+                        {% for error in csv_preview.errors %}
+                        <li>Řádek {{ error.row }}: {{ error.message }}</li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+
+                    {% if csv_preview.valid_count %}
+                    <div class="alert alert-warning" role="alert">
+                        Po potvrzení se stáhne CSV s dočasnými hesly. Hesla se
+                        později už nebudou dát z aplikace znovu zobrazit.
+                    </div>
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="confirm_csv">
+                        <input type="hidden" name="import_id" value="{{ csv_preview.id }}">
+                        <button type="submit" class="btn btn-success">
+                            Vytvořit {{ csv_preview.valid_count }} účtů a stáhnout přístupy
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
         </div>
     </div>
 </div>

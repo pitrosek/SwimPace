@@ -3,6 +3,7 @@ import io
 from datetime import date, timedelta
 
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
@@ -23,6 +24,7 @@ from .models import (
     Registrace,
     StavRegistrace,
     StavClenstvi,
+    StavDochazky,
     StavVysledku,
     Stat,
     Trener,
@@ -206,6 +208,44 @@ class PrivateSwimmerAccountTests(TestCase):
         self.assertEqual(membership.zacatek_clenstvi, date.today())
         self.assertEqual(account_profile.vytvoril_uzivatel, self.trainer_user)
         self.assertTrue(account_profile.vyzaduje_zmenu_hesla)
+
+    def test_membership_validation_rejects_overlaps_but_allows_adjacent_history(self):
+        swimmer_user = User.objects.create_user(username="membership-interval-swimmer")
+        swimmer = Plavec.objects.create(
+            uzivatel=swimmer_user,
+            pohlavi="zena",
+            rok_narozeni=2012,
+        )
+        today = timezone.localdate()
+        existing_membership = ClenstviKlubu.objects.create(
+            klub=self.club,
+            plavec=swimmer,
+            vytvoril_trener=self.trainer,
+            stav=StavClenstvi.UKONCENE,
+            zacatek_clenstvi=today - timedelta(days=30),
+            konec_clenstvi=today,
+        )
+        overlapping_membership = ClenstviKlubu(
+            klub=self.club,
+            plavec=swimmer,
+            vytvoril_trener=self.trainer,
+            stav=StavClenstvi.AKTIVNI,
+            zacatek_clenstvi=today,
+        )
+        with self.assertRaises(DjangoValidationError) as error:
+            overlapping_membership.full_clean()
+        self.assertIn("zacatek_clenstvi", error.exception.message_dict)
+
+        adjacent_membership = ClenstviKlubu(
+            klub=self.club,
+            plavec=swimmer,
+            vytvoril_trener=self.trainer,
+            stav=StavClenstvi.AKTIVNI,
+            zacatek_clenstvi=today + timedelta(days=1),
+        )
+        adjacent_membership.full_clean()
+
+        existing_membership.full_clean()
 
     def test_csv_import_previews_then_downloads_temporary_credentials_once(self):
         uploaded_file = SimpleUploadedFile(
@@ -977,12 +1017,30 @@ class PrivateSwimmerAccountTests(TestCase):
             poradi=1,
         )
 
+        invalid_response = self.client.post(
+            reverse("trainer_race_detail", args=(race.pk,)),
+            {
+                "action": "save_registrations",
+                "disciplina_zavodu_id": discipline.pk,
+                "plavci": [swimmer.pk],
+                f"rozplavba_{swimmer.pk}": "0",
+                f"prihlaseny_cas_{swimmer.pk}": "neplatny-cas",
+            },
+        )
+        self.assertRedirects(
+            invalid_response,
+            reverse("trainer_race_detail", args=(race.pk,)),
+        )
+        self.assertFalse(Registrace.objects.filter(disciplina_zavodu=discipline).exists())
+
         response = self.client.post(
             reverse("trainer_race_detail", args=(race.pk,)),
             {
                 "action": "save_registrations",
                 "disciplina_zavodu_id": discipline.pk,
                 "plavci": [swimmer.pk],
+                f"rozplavba_{swimmer.pk}": "2",
+                f"prihlaseny_cas_{swimmer.pk}": "1:05.67",
             },
         )
 
@@ -996,11 +1054,15 @@ class PrivateSwimmerAccountTests(TestCase):
         )
         self.assertEqual(registration.stav, StavRegistrace.PRIHLASEN)
         self.assertEqual(registration.vytvoril_trener, self.trainer)
+        self.assertEqual(registration.cislo_rozplavby, 2)
+        self.assertEqual(registration.prihlaseny_cas_setiny, 6567)
+        self.assertEqual(registration.prihlaseny_cas_formatovany, "1:05.67")
         detail_response = self.client.get(
             reverse("trainer_race_detail", args=(race.pk,))
         )
         self.assertContains(detail_response, "Eva")
         self.assertContains(detail_response, "16 let")
+        self.assertContains(detail_response, "value=\"1:05.67\"")
 
     def test_trainer_cannot_register_swimmer_outside_club_or_category(self):
         outside_user = User.objects.create_user(username="outside-race-swimmer")
@@ -1081,6 +1143,10 @@ class PrivateSwimmerAccountTests(TestCase):
             reverse("trainer_race_detail", args=(race.pk,)),
         )
         self.assertFalse(Registrace.objects.filter(disciplina_zavodu=discipline).exists())
+        detail_response = self.client.get(
+            reverse("trainer_race_detail", args=(race.pk,))
+        )
+        self.assertNotContains(detail_response, "wrong-gender-race-swimmer")
 
     def test_trainer_cannot_view_or_modify_race_or_training_from_unassigned_club(self):
         other_club = Klub.objects.create(
@@ -1183,6 +1249,8 @@ class PrivateSwimmerAccountTests(TestCase):
             plavec=swimmer,
             vytvoril_trener=self.trainer,
             stav=StavRegistrace.PRIHLASEN,
+            cislo_rozplavby=2,
+            prihlaseny_cas_setiny=6567,
         )
 
         response = self.client.post(
@@ -1217,6 +1285,14 @@ class PrivateSwimmerAccountTests(TestCase):
             result.cast_zavodu.typ,
             TypCastiZavodu.FINALE,
         )
+        trainer_result_response = self.client.get(
+            reverse("trainer_race_detail", args=(race.pk,))
+        )
+        self.assertContains(trainer_result_response, "Přihlášený čas")
+        self.assertContains(trainer_result_response, "Výsledný čas")
+        self.assertContains(trainer_result_response, "1:05.67")
+        self.assertContains(trainer_result_response, "value=\"1:04.37\"")
+        self.assertContains(trainer_result_response, ">2</td>")
 
         self.client.force_login(swimmer_user)
         dashboard_response = self.client.get(reverse("swimmer_dashboard"))
@@ -2291,6 +2367,121 @@ class PrivateSwimmerAccountTests(TestCase):
         self.assertNotContains(response, "Petr Jiný")
         self.assertNotContains(response, "Jiný klub")
 
+    def test_trainer_can_end_swimmer_membership_without_deleting_history_or_other_clubs(self):
+        swimmer_user = User.objects.create_user(username="membership-removal-swimmer")
+        swimmer = Plavec.objects.create(
+            uzivatel=swimmer_user,
+            pohlavi="zena",
+            rok_narozeni=2012,
+        )
+        today = timezone.localdate()
+        membership = ClenstviKlubu.objects.create(
+            klub=self.club,
+            plavec=swimmer,
+            vytvoril_trener=self.trainer,
+            stav=StavClenstvi.AKTIVNI,
+            zacatek_clenstvi=today - timedelta(days=30),
+        )
+        other_club = Klub.objects.create(
+            mesto=self.club.mesto,
+            vytvoril_uzivatel=self.admin,
+            nazev="Další klub plavce",
+        )
+        TreneriKlubu.objects.create(
+            klub=other_club,
+            trener=self.trainer,
+            priradil_uzivatel=self.admin,
+            zacatek_pusobeni=today,
+        )
+        other_membership = ClenstviKlubu.objects.create(
+            klub=other_club,
+            plavec=swimmer,
+            vytvoril_trener=self.trainer,
+            stav=StavClenstvi.AKTIVNI,
+            zacatek_clenstvi=today - timedelta(days=10),
+        )
+        race_start = timezone.now() - timedelta(days=3)
+        race = Zavod.objects.create(
+            klub=self.club,
+            vytvoril_trener=self.trainer,
+            nazev="Historický závod při odebrání",
+            zacatek=race_start,
+            konec=race_start + timedelta(hours=2),
+            misto="Praha",
+            delka_bazenu_m=25,
+        )
+        discipline = Disciplina.objects.get(kod="volny-zpusob-100")
+        category = VekovaKategorie.objects.get(kod="bez-vekoveho-omezeni")
+        race_discipline = DisciplinyZavodu.objects.create(
+            zavod=race,
+            disciplina=discipline,
+            vekova_kategorie=category,
+            kategorie_pohlavi="otevrena",
+            poradi=1,
+        )
+        registration = Registrace.objects.create(
+            disciplina_zavodu=race_discipline,
+            plavec=swimmer,
+            vytvoril_trener=self.trainer,
+        )
+
+        removal_url = reverse("end_swimmer_membership", args=(membership.pk,))
+        self.assertEqual(self.client.get(removal_url).status_code, 405)
+        response = self.client.post(removal_url)
+
+        self.assertRedirects(response, reverse("profile"))
+        membership.refresh_from_db()
+        self.assertEqual(membership.stav, StavClenstvi.UKONCENE)
+        self.assertEqual(membership.konec_clenstvi, today)
+        self.assertIsNotNone(membership.ukoncen_dne)
+        self.assertTrue(User.objects.filter(pk=swimmer_user.pk).exists())
+        self.assertTrue(Plavec.objects.filter(pk=swimmer.pk).exists())
+        self.assertTrue(Registrace.objects.filter(pk=registration.pk).exists())
+        self.assertTrue(
+            ClenstviKlubu.objects.filter(
+                pk=other_membership.pk,
+                stav=StavClenstvi.AKTIVNI,
+                konec_clenstvi__isnull=True,
+            ).exists()
+        )
+
+        profile_response = self.client.get(reverse("profile"))
+        self.assertEqual(profile_response.status_code, 200)
+        visible_membership_ids = {
+            item.pk for item in profile_response.context["trainer_swimmers"]
+        }
+        self.assertNotIn(membership.pk, visible_membership_ids)
+        self.assertIn(other_membership.pk, visible_membership_ids)
+
+    def test_trainer_cannot_end_membership_in_unassigned_club(self):
+        other_trainer_user = User.objects.create_user(username="unassigned-membership-trainer")
+        other_trainer = Trener.objects.create(uzivatel=other_trainer_user)
+        swimmer_user = User.objects.create_user(username="unassigned-membership-swimmer")
+        swimmer = Plavec.objects.create(
+            uzivatel=swimmer_user,
+            pohlavi="muz",
+            rok_narozeni=2011,
+        )
+        membership = ClenstviKlubu.objects.create(
+            klub=self.club,
+            plavec=swimmer,
+            vytvoril_trener=self.trainer,
+            stav=StavClenstvi.AKTIVNI,
+            zacatek_clenstvi=timezone.localdate() - timedelta(days=5),
+        )
+        self.client.force_login(other_trainer_user)
+
+        response = self.client.post(
+            reverse("end_swimmer_membership", args=(membership.pk,))
+        )
+
+        self.assertEqual(response.status_code, 404)
+        membership.refresh_from_db()
+        self.assertEqual(membership.stav, StavClenstvi.AKTIVNI)
+        self.assertIsNone(membership.konec_clenstvi)
+        self.assertIsNone(membership.ukoncen_dne)
+        self.assertTrue(Trener.objects.filter(pk=other_trainer.pk).exists())
+
     def test_temporary_password_must_be_changed_before_access(self):
         user = User.objects.create_user(
             username="temporary",
@@ -2544,6 +2735,114 @@ class AdminManagementTests(TestCase):
         self.assertContains(response, "Členství jako plavec")
         self.assertContains(response, 'data-bs-target="#klub-modal-')
         self.assertContains(response, "Klubový popis")
+
+    def test_swimmer_profile_separates_rsvp_counts_from_actual_training_attendance(self):
+        country = Stat.objects.create(kod="CZE", nazev="Česko")
+        city = Mesto.objects.create(stat=country, nazev="Praha")
+        club = Klub.objects.create(
+            mesto=city,
+            vytvoril_uzivatel=self.admin,
+            nazev="Docházkový klub",
+        )
+        trainer = Trener.objects.create(
+            uzivatel=User.objects.create_user(username="attendance-profile-coach")
+        )
+        swimmer_user = User.objects.create_user(username="attendance-profile-swimmer")
+        swimmer = Plavec.objects.create(
+            uzivatel=swimmer_user,
+            pohlavi="zena",
+            rok_narozeni=2012,
+        )
+        now = timezone.now()
+        completed_start = now - timedelta(days=3)
+        attended_training = Trenink.objects.create(
+            klub=club,
+            vytvoril_trener=trainer,
+            nazev="Trénink skutečná účast",
+            zacatek=completed_start,
+            konec=completed_start + timedelta(hours=1),
+        )
+        missed_start = now - timedelta(days=2)
+        missed_training = Trenink.objects.create(
+            klub=club,
+            vytvoril_trener=trainer,
+            nazev="Trénink skutečná absence",
+            zacatek=missed_start,
+            konec=missed_start + timedelta(hours=1),
+        )
+        excused_start = now - timedelta(days=1)
+        excused_training = Trenink.objects.create(
+            klub=club,
+            vytvoril_trener=trainer,
+            nazev="Trénink omluvená absence",
+            zacatek=excused_start,
+            konec=excused_start + timedelta(hours=1),
+        )
+        future_start = now + timedelta(days=1)
+        future_training = Trenink.objects.create(
+            klub=club,
+            vytvoril_trener=trainer,
+            nazev="Budoucí trénink",
+            zacatek=future_start,
+            konec=future_start + timedelta(hours=1),
+        )
+        OdpovedUcastiTreninku.objects.create(
+            trenink=attended_training,
+            plavec=swimmer,
+            odpoved=OdpovedNaTrenink.PRIJDU,
+        )
+        OdpovedUcastiTreninku.objects.create(
+            trenink=missed_training,
+            plavec=swimmer,
+            odpoved=OdpovedNaTrenink.NEPRIJDU,
+        )
+        OdpovedUcastiTreninku.objects.create(
+            trenink=future_training,
+            plavec=swimmer,
+            odpoved=OdpovedNaTrenink.PRIJDU,
+        )
+        Dochazka.objects.create(
+            trenink=attended_training,
+            plavec=swimmer,
+            stav=StavDochazky.PRITOMEN,
+            oznacil_trener=trainer,
+            oznaceno_dne=now,
+        )
+        Dochazka.objects.create(
+            trenink=missed_training,
+            plavec=swimmer,
+            stav=StavDochazky.NEPRITOMEN,
+            oznacil_trener=trainer,
+            oznaceno_dne=now,
+        )
+        Dochazka.objects.create(
+            trenink=excused_training,
+            plavec=swimmer,
+            stav=StavDochazky.OMLUVEN,
+            oznacil_trener=trainer,
+            oznaceno_dne=now,
+        )
+        self.client.force_login(swimmer_user)
+
+        response = self.client.get(reverse("profile"))
+
+        self.assertEqual(response.status_code, 200)
+        attendance = response.context["swimmer_attendance"]
+        self.assertEqual(attendance["prijdu_count"], 1)
+        self.assertEqual(attendance["neprijdu_count"], 1)
+        self.assertEqual(
+            list(attendance["attended_trainings"].values_list("pk", flat=True)),
+            [attended_training.pk],
+        )
+        self.assertEqual(
+            set(attendance["missed_trainings"].values_list("pk", flat=True)),
+            {missed_training.pk, excused_training.pk},
+        )
+        self.assertContains(response, "Docházka na tréninky")
+        self.assertContains(response, "Trénink skutečná účast")
+        self.assertContains(response, "Trénink skutečná absence")
+        self.assertContains(response, "Trénink omluvená absence")
+        self.assertNotContains(response, "Budoucí trénink")
 
     def test_swimmer_club_modal_shows_active_club_roster_only(self):
         country = Stat.objects.create(kod="CZE", nazev="Česko")

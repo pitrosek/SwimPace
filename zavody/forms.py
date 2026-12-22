@@ -326,6 +326,41 @@ DochazkaTreninkuFormSet = formset_factory(
 )
 
 
+def _parse_time_to_hundredths(time_text):
+    time_text = (time_text or "").strip()
+    if not time_text:
+        return None
+
+    match = re.fullmatch(
+        r"(?:(\d+):)?([0-5]?\d)(?:[.,](\d{1,2}))?",
+        time_text,
+    )
+    if not match:
+        raise forms.ValidationError("Čas zadejte například jako 1:04.37.")
+
+    minutes = int(match.group(1) or 0)
+    seconds = int(match.group(2))
+    fraction = (match.group(3) or "").ljust(2, "0")
+    return (minutes * 60 + seconds) * 100 + int(fraction or 0)
+
+
+class UdajePrihlaskyForm(forms.Form):
+    cislo_rozplavby = forms.IntegerField(
+        label="Rozplavba",
+        required=False,
+        min_value=1,
+    )
+    cas = forms.CharField(
+        label="Přihlášený čas",
+        required=False,
+        max_length=20,
+        help_text="Např. 1:04.37 (minuty:sekundy.setiny).",
+    )
+
+    def clean_cas(self):
+        return _parse_time_to_hundredths(self.cleaned_data["cas"])
+
+
 class VysledekZavoduForm(forms.Form):
     registrace_id = forms.IntegerField(widget=forms.HiddenInput)
     stav = forms.ChoiceField(
@@ -356,23 +391,15 @@ class VysledekZavoduForm(forms.Form):
 
     def clean(self):
         cleaned_data = super().clean()
-        time_text = (cleaned_data.get("cas") or "").strip()
         result_status = cleaned_data.get("stav")
         hundredths = None
-        if time_text:
-            match = re.fullmatch(
-                r"(?:(\d+):)?([0-5]?\d)(?:[.,](\d{1,2}))?",
-                time_text,
-            )
-            if not match:
-                self.add_error("cas", "Čas zadejte například jako 1:04.37.")
-            else:
-                minutes = int(match.group(1) or 0)
-                seconds = int(match.group(2))
-                fraction = (match.group(3) or "").ljust(2, "0")
-                hundredths = (minutes * 60 + seconds) * 100 + int(fraction or 0)
+        try:
+            hundredths = _parse_time_to_hundredths(cleaned_data.get("cas"))
+        except forms.ValidationError as error:
+            self.add_error("cas", error)
         if result_status == StavVysledku.PLATNY and hundredths is None:
-            self.add_error("cas", "U platného výsledku je nutné zadat čas.")
+            if not self.has_error("cas"):
+                self.add_error("cas", "U platného výsledku je nutné zadat čas.")
         cleaned_data["cas_setiny"] = hundredths
         return cleaned_data
 

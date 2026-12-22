@@ -17,13 +17,14 @@ from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import user_passes_test
 from django.db.models import Prefetch
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.views.decorators.http import require_POST
 from django.utils import timezone
 
 from .forms import (
     DochazkaTreninkuFormSet,
     ImportPlavcuCsvForm,
+    UdajePrihlaskyForm,
     DisciplinyZavoduFormSet,
     VysledekZavoduFormSet,
     PriraditTreneraForm,
@@ -49,6 +50,7 @@ from .models import (
     StavRegistrace,
     StavVysledku,
     StavClenstvi,
+    StavDochazky,
     Stat,
     Trener,
     TreneriKlubu,
@@ -321,6 +323,43 @@ def register_view(request):
 @login_required(login_url='login')
 def profile_view(request):
     today = timezone.localdate()
+    now = timezone.now()
+    swimmer = Plavec.objects.filter(uzivatel=request.user).first()
+    swimmer_attendance = None
+    if swimmer is not None:
+        completed_responses = OdpovedUcastiTreninku.objects.filter(
+            plavec=swimmer,
+            trenink__konec__lt=now,
+        )
+        swimmer_attendance = {
+            "prijdu_count": completed_responses.filter(
+                odpoved=OdpovedNaTrenink.PRIJDU
+            ).count(),
+            "neprijdu_count": completed_responses.filter(
+                odpoved=OdpovedNaTrenink.NEPRIJDU
+            ).count(),
+            "attended_trainings": (
+                Dochazka.objects.filter(
+                    plavec=swimmer,
+                    trenink__konec__lt=now,
+                    stav=StavDochazky.PRITOMEN,
+                )
+                .select_related("trenink__klub")
+                .order_by("-trenink__zacatek")
+            ),
+            "missed_trainings": (
+                Dochazka.objects.filter(
+                    plavec=swimmer,
+                    trenink__konec__lt=now,
+                    stav__in=(
+                        StavDochazky.NEPRITOMEN,
+                        StavDochazky.OMLUVEN,
+                    ),
+                )
+                .select_related("trenink__klub")
+                .order_by("-trenink__zacatek")
+            ),
+        }
     current_swimmer_clubs = ClenstviKlubu.objects.filter(
         plavec__uzivatel=request.user,
         stav=StavClenstvi.AKTIVNI,
@@ -378,6 +417,7 @@ def profile_view(request):
         'user': request.user,
         'is_trainer': Trener.objects.filter(uzivatel=request.user).exists(),
         'is_swimmer': Plavec.objects.filter(uzivatel=request.user).exists(),
+        'swimmer_attendance': swimmer_attendance,
         'swimmer_memberships': (
             ClenstviKlubu.objects.filter(plavec__uzivatel=request.user)
             .select_related("klub__mesto__stat")
@@ -525,6 +565,56 @@ def _get_current_trainer(request):
     return Trener.objects.filter(uzivatel=request.user).first()
 
 
+def _swimmer_is_eligible_for_discipline(swimmer, discipline, race_year):
+    age_category = discipline.vekova_kategorie
+    age = race_year - swimmer.rok_narozeni
+    age_is_valid = (
+        age_category.minimalni_vek is None
+        or age >= age_category.minimalni_vek
+    ) and (
+        age_category.maximalni_vek is None
+        or age <= age_category.maximalni_vek
+    )
+    gender_is_valid = (
+        discipline.kategorie_pohlavi not in ("muz", "zena")
+        or swimmer.pohlavi == discipline.kategorie_pohlavi
+    )
+    return age_is_valid and gender_is_valid
+
+
+@login_required(login_url="login")
+@require_POST
+def end_swimmer_membership(request, pk):
+    trainer = _get_current_trainer(request)
+    if trainer is None:
+        messages.error(request, "Ukončit členství může pouze trenér.")
+        return redirect("profile")
+
+    today = timezone.localdate()
+    membership = get_object_or_404(
+        ClenstviKlubu.objects.select_related("plavec__uzivatel", "klub"),
+        pk=pk,
+        klub__in=_active_clubs_for_trainer(trainer),
+        stav=StavClenstvi.AKTIVNI,
+        zacatek_clenstvi__lte=today,
+    )
+    if membership.konec_clenstvi and membership.konec_clenstvi < today:
+        raise Http404
+
+    membership.stav = StavClenstvi.UKONCENE
+    membership.konec_clenstvi = today
+    membership.ukoncen_dne = timezone.now()
+    membership.save(
+        update_fields=("stav", "konec_clenstvi", "ukoncen_dne", "upraveno")
+    )
+    messages.success(
+        request,
+        f"Členství plavce {membership.plavec} v klubu {membership.klub} "
+        "bylo ukončeno. Účet i historie zůstávají zachované.",
+    )
+    return redirect("profile")
+
+
 @login_required(login_url="login")
 def trainer_races(request):
     trainer = _get_current_trainer(request)
@@ -600,35 +690,69 @@ def _save_race_registrations(request, race, trainer, swimmers):
 
     race_year = timezone.localtime(race.zacatek).year
     age_category = discipline.vekova_kategorie
+    entry_values_by_swimmer = {}
     for swimmer_id in selected_swimmer_ids:
         swimmer = swimmers_by_id[swimmer_id]
         age = race_year - swimmer.rok_narozeni
-        if (
-            age_category.minimalni_vek is not None
-            and age < age_category.minimalni_vek
-        ) or (
-            age_category.maximalni_vek is not None
-            and age > age_category.maximalni_vek
+        if not _swimmer_is_eligible_for_discipline(
+            swimmer,
+            discipline,
+            race_year,
         ):
-            messages.error(
-                request,
-                f"{swimmer} nesplňuje věkovou hranici kategorie "
-                f"{age_category.nazev} (věk se počítá podle roku závodu).",
-            )
-            return redirect("trainer_race_detail", pk=race.pk)
-        if discipline.kategorie_pohlavi in ("muz", "zena") and (
-            swimmer.pohlavi != discipline.kategorie_pohlavi
-        ):
-            messages.error(
-                request,
-                f"{swimmer} nesplňuje pohlavní kategorii disciplíny.",
-            )
+            if (
+                age_category.minimalni_vek is not None
+                and age < age_category.minimalni_vek
+            ) or (
+                age_category.maximalni_vek is not None
+                and age > age_category.maximalni_vek
+            ):
+                messages.error(
+                    request,
+                    f"{swimmer} nesplňuje věkovou hranici kategorie "
+                    f"{age_category.nazev} (věk se počítá podle roku závodu).",
+                )
+            else:
+                messages.error(
+                    request,
+                    f"{swimmer} nesplňuje pohlavní kategorii disciplíny.",
+                )
             return redirect("trainer_race_detail", pk=race.pk)
 
+        entry_form = UdajePrihlaskyForm(
+            {
+                "cislo_rozplavby": request.POST.get(
+                    f"rozplavba_{swimmer_id}",
+                    "",
+                ),
+                "cas": request.POST.get(f"prihlaseny_cas_{swimmer_id}", ""),
+            }
+        )
+        if not entry_form.is_valid():
+            messages.error(
+                request,
+                f"Údaje pro plavce {swimmer} nejsou platné: "
+                + " ".join(
+                    str(error)
+                    for errors in entry_form.errors.values()
+                    for error in errors
+                ),
+            )
+            return redirect("trainer_race_detail", pk=race.pk)
+        entry_values_by_swimmer[swimmer_id] = entry_form.cleaned_data
+
+    eligible_swimmer_ids = [
+        swimmer.pk
+        for swimmer in swimmers
+        if _swimmer_is_eligible_for_discipline(
+            swimmer,
+            discipline,
+            race_year,
+        )
+    ]
     with transaction.atomic():
         current_registrations = Registrace.objects.filter(
             disciplina_zavodu=discipline,
-            plavec_id__in=swimmers_by_id,
+            plavec_id__in=eligible_swimmer_ids,
         )
         current_registrations.exclude(
             plavec_id__in=selected_swimmer_ids
@@ -641,6 +765,12 @@ def _save_race_registrations(request, race, trainer, swimmers):
                     "stafeta": None,
                     "vytvoril_trener": trainer,
                     "stav": StavRegistrace.PRIHLASEN,
+                    "cislo_rozplavby": entry_values_by_swimmer[
+                        swimmer_id
+                    ]["cislo_rozplavby"],
+                    "prihlaseny_cas_setiny": entry_values_by_swimmer[
+                        swimmer_id
+                    ]["cas"],
                 },
             )
     messages.success(
@@ -771,39 +901,31 @@ def trainer_race_detail(request, pk):
     registration_sections = []
     result_sections = []
     for discipline in disciplines:
-        registered_swimmer_ids = {
-            registration.plavec_id
+        registrations_by_swimmer = {
+            registration.plavec_id: registration
             for registration in discipline.registrace.filter(
                 stav=StavRegistrace.PRIHLASEN,
                 plavec__in=swimmers,
             )
         }
-        age_category = discipline.vekova_kategorie
         eligible_swimmers = []
         for swimmer in swimmers:
-            age = race_year - swimmer.rok_narozeni
-            age_is_valid = (
-                age_category.minimalni_vek is None
-                or age >= age_category.minimalni_vek
-            ) and (
-                age_category.maximalni_vek is None
-                or age <= age_category.maximalni_vek
-            )
-            gender_is_valid = (
-                discipline.kategorie_pohlavi not in ("muz", "zena")
-                or swimmer.pohlavi == discipline.kategorie_pohlavi
-            )
+            if not _swimmer_is_eligible_for_discipline(
+                swimmer,
+                discipline,
+                race_year,
+            ):
+                continue
             eligible_swimmers.append(
                 {
                     "swimmer": swimmer,
-                    "age": age,
-                    "eligible": age_is_valid and gender_is_valid,
+                    "age": race_year - swimmer.rok_narozeni,
+                    "registration": registrations_by_swimmer.get(swimmer.pk),
                 }
             )
         registration_sections.append(
             {
                 "discipline": discipline,
-                "registered_swimmer_ids": registered_swimmer_ids,
                 "eligible_swimmers": eligible_swimmers,
             }
         )

@@ -1,4 +1,5 @@
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
@@ -284,6 +285,37 @@ class ClenstviKlubu(models.Model):
             ),
         ]
 
+    def clean(self):
+        super().clean()
+        if not self.klub_id or not self.plavec_id or not self.zacatek_clenstvi:
+            return
+
+        overlapping_memberships = ClenstviKlubu.objects.filter(
+            klub_id=self.klub_id,
+            plavec_id=self.plavec_id,
+        )
+        if self.pk:
+            overlapping_memberships = overlapping_memberships.exclude(pk=self.pk)
+
+        overlapping_memberships = overlapping_memberships.filter(
+            models.Q(konec_clenstvi__isnull=True)
+            | models.Q(konec_clenstvi__gte=self.zacatek_clenstvi)
+        )
+        if self.konec_clenstvi:
+            overlapping_memberships = overlapping_memberships.filter(
+                zacatek_clenstvi__lte=self.konec_clenstvi
+            )
+
+        if overlapping_memberships.exists():
+            raise ValidationError(
+                {
+                    "zacatek_clenstvi": (
+                        "Členství stejného plavce ve stejném klubu se nesmí "
+                        "časově překrývat."
+                    )
+                }
+            )
+
     def __str__(self):
         return f"{self.plavec} - {self.klub}"
 
@@ -492,6 +524,8 @@ class Registrace(models.Model):
         max_length=16, choices=StavRegistrace.choices, default=StavRegistrace.PRIHLASEN
     )
     startovni_cislo = models.CharField(max_length=30, blank=True)
+    cislo_rozplavby = models.PositiveIntegerField(blank=True, null=True)
+    prihlaseny_cas_setiny = models.PositiveIntegerField(blank=True, null=True)
     vytvoreno = models.DateTimeField(auto_now_add=True)
     upraveno = models.DateTimeField(auto_now=True)
     poznamka = models.TextField(blank=True)
@@ -512,10 +546,25 @@ class Registrace(models.Model):
             models.UniqueConstraint(
                 fields=("disciplina_zavodu", "stafeta"), name="uniq_registrace_stafeta"
             ),
+            models.CheckConstraint(
+                condition=models.Q(cislo_rozplavby__isnull=True)
+                | models.Q(cislo_rozplavby__gte=1),
+                name="chk_registrace_kladne_cislo_rozplavby",
+            ),
         ]
 
     def __str__(self):
         return str(self.plavec or self.stafeta)
+
+    @property
+    def prihlaseny_cas_formatovany(self):
+        if self.prihlaseny_cas_setiny is None:
+            return ""
+        minutes, remaining_hundredths = divmod(self.prihlaseny_cas_setiny, 6000)
+        seconds, hundredths = divmod(remaining_hundredths, 100)
+        if minutes:
+            return f"{minutes}:{seconds:02d}.{hundredths:02d}"
+        return f"{seconds}.{hundredths:02d}"
 
 
 class Vysledek(models.Model):

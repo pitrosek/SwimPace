@@ -43,7 +43,9 @@
                             <tr>
                                 <th>Plavec</th>
                                 <th>Výsledek</th>
-                                <th>Čas</th>
+                                <th>Rozplavba</th>
+                                <th>Přihlášený čas</th>
+                                <th>Výsledný čas</th>
                                 <th>Umístění</th>
                                 <th>Body</th>
                                 <th>Poznámka</th>
@@ -58,6 +60,8 @@
                                     {{ row.form.non_field_errors }}
                                 </td>
                                 <td>{{ row.form.stav }}{{ row.form.stav.errors }}</td>
+                                <td>{{ row.registration.cislo_rozplavby|default:"—" }}</td>
+                                <td>{{ row.registration.prihlaseny_cas_formatovany|default:"—" }}</td>
                                 <td>{{ row.form.cas }}{{ row.form.cas.errors }}</td>
                                 <td>{{ row.form.umisteni }}{{ row.form.umisteni.errors }}</td>
                                 <td>{{ row.form.body }}{{ row.form.body.errors }}</td>
@@ -95,38 +99,61 @@
             </h2>
         </div>
         <div class="card-body">
-            {% if swimmers %}
+            {% if section.eligible_swimmers %}
             <form method="post">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="save_registrations">
                 <input type="hidden" name="disciplina_zavodu_id" value="{{ section.discipline.pk }}">
-                <div class="row g-2">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead>
+                            <tr>
+                                <th>Plavec</th>
+                                <th>Rozplavba</th>
+                                <th>Přihlášený čas</th>
+                            </tr>
+                        </thead>
+                        <tbody>
                     {% for swimmer_row in section.eligible_swimmers %}
-                    {% with swimmer=swimmer_row.swimmer %}
-                    <div class="col-md-6 col-lg-4">
-                        <label class="form-check">
-                            <input class="form-check-input" type="checkbox" name="plavci"
-                                value="{{ swimmer.pk }}"
-                                {% if swimmer.pk in section.registered_swimmer_ids %}checked{% endif %}
-                                {% if not swimmer_row.eligible %}disabled{% endif %}>
-                            <span class="form-check-label">
-                                {{ swimmer.uzivatel.get_full_name|default:swimmer.uzivatel.username }}
-                                <span class="text-muted">({{ swimmer_row.age }} let)</span>
-                                {% if not swimmer_row.eligible %}
-                                <span class="text-danger">— nesplňuje kategorii</span>
-                                {% endif %}
-                            </span>
-                        </label>
-                    </div>
+                    {% with swimmer=swimmer_row.swimmer registration=swimmer_row.registration %}
+                            <tr>
+                                <td>
+                                    <label class="form-check mb-0">
+                                        <input class="form-check-input" type="checkbox" name="plavci"
+                                            value="{{ swimmer.pk }}"
+                                            {% if registration %}checked{% endif %}>
+                                        <span class="form-check-label">
+                                            {{ swimmer.uzivatel.get_full_name|default:swimmer.uzivatel.username }}
+                                            <span class="text-muted">({{ swimmer_row.age }} let)</span>
+                                        </span>
+                                    </label>
+                                </td>
+                                <td>
+                                    <input class="form-control form-control-sm" type="number" min="1"
+                                        name="rozplavba_{{ swimmer.pk }}" aria-label="Rozplavba pro {{ swimmer }}"
+                                        value="{{ registration.cislo_rozplavby|default_if_none:'' }}">
+                                </td>
+                                <td>
+                                    <input class="form-control form-control-sm" type="text"
+                                        name="prihlaseny_cas_{{ swimmer.pk }}"
+                                        aria-label="Přihlášený čas pro {{ swimmer }}"
+                                        placeholder="např. 1:04.37"
+                                        value="{{ registration.prihlaseny_cas_formatovany }}">
+                                </td>
+                            </tr>
                     {% endwith %}
                     {% endfor %}
+                        </tbody>
+                    </table>
                 </div>
                 <button type="submit" class="btn btn-primary mt-3">
                     Uložit přihlášky
                 </button>
             </form>
             {% else %}
-            <p class="text-muted mb-0">V klubu nejsou žádní plavci s aktivním členstvím.</p>
+            <p class="text-muted mb-0">
+                V této disciplíně nejsou žádní plavci, kteří splňují věkovou a pohlavní kategorii.
+            </p>
             {% endif %}
         </div>
     </section>
