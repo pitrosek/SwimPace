@@ -1765,6 +1765,71 @@ class PrivateSwimmerAccountTests(TestCase):
 
                 self.assertEqual(response.status_code, 404)
 
+    def test_swimmer_with_future_or_ended_membership_cannot_access_club_events(self):
+        today = timezone.localdate()
+        memberships = (
+            ("future-membership-swimmer", today + timedelta(days=1), None),
+            (
+                "ended-membership-swimmer",
+                today - timedelta(days=30),
+                today - timedelta(days=1),
+            ),
+        )
+        start = timezone.now() + timedelta(days=3)
+        race = Zavod.objects.create(
+            klub=self.club,
+            vytvoril_trener=self.trainer,
+            nazev="Závod bez aktuálního členství",
+            zacatek=start,
+            konec=start + timedelta(hours=2),
+            misto="Praha",
+            delka_bazenu_m=25,
+        )
+        training = Trenink.objects.create(
+            klub=self.club,
+            vytvoril_trener=self.trainer,
+            nazev="Trénink bez aktuálního členství",
+            zacatek=start,
+            konec=start + timedelta(hours=1),
+        )
+        event_urls = (
+            reverse("swimmer_race_detail", args=(race.pk,)),
+            reverse("swimmer_training_detail", args=(training.pk,)),
+        )
+
+        for username, membership_start, membership_end in memberships:
+            with self.subTest(username=username):
+                swimmer_user = User.objects.create_user(username=username)
+                swimmer = Plavec.objects.create(
+                    uzivatel=swimmer_user,
+                    pohlavi="zena",
+                    rok_narozeni=2012,
+                )
+                ClenstviKlubu.objects.create(
+                    klub=self.club,
+                    plavec=swimmer,
+                    vytvoril_trener=self.trainer,
+                    stav=StavClenstvi.AKTIVNI,
+                    zacatek_clenstvi=membership_start,
+                    konec_clenstvi=membership_end,
+                )
+                self.client.force_login(swimmer_user)
+
+                for url in event_urls:
+                    self.assertEqual(self.client.get(url).status_code, 404)
+                response = self.client.post(
+                    reverse("respond_to_training", args=(training.pk,)),
+                    {"odpoved": OdpovedNaTrenink.PRIJDU},
+                )
+
+                self.assertEqual(response.status_code, 404)
+                self.assertFalse(
+                    OdpovedUcastiTreninku.objects.filter(
+                        trenink=training,
+                        plavec=swimmer,
+                    ).exists()
+                )
+
     def test_swimmer_can_update_training_response_and_trainer_sees_groups(self):
         swimmer_user = User.objects.create_user(
             username="rsvp-swimmer",
@@ -2085,6 +2150,51 @@ class PrivateSwimmerAccountTests(TestCase):
         self.assertContains(response, ">1</strong>")
         self.assertNotContains(response, "Nepřiřazený klub")
         self.assertNotContains(response, "other-dashboard-swimmer")
+
+    def test_trainer_dashboard_counts_only_current_club_memberships(self):
+        today = timezone.localdate()
+        memberships = (
+            ("current-member", today, None, StavClenstvi.AKTIVNI),
+            (
+                "future-member",
+                today + timedelta(days=1),
+                None,
+                StavClenstvi.AKTIVNI,
+            ),
+            (
+                "former-member",
+                today - timedelta(days=30),
+                today - timedelta(days=1),
+                StavClenstvi.AKTIVNI,
+            ),
+            (
+                "ended-status-member",
+                today - timedelta(days=30),
+                None,
+                StavClenstvi.UKONCENE,
+            ),
+        )
+        for username, start, end, status in memberships:
+            user = User.objects.create_user(username=username)
+            swimmer = Plavec.objects.create(
+                uzivatel=user,
+                pohlavi="zena",
+                rok_narozeni=2012,
+            )
+            ClenstviKlubu.objects.create(
+                klub=self.club,
+                plavec=swimmer,
+                vytvoril_trener=self.trainer,
+                stav=status,
+                zacatek_clenstvi=start,
+                konec_clenstvi=end,
+            )
+
+        response = self.client.get(reverse("coach_dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        club = response.context["clubs"].get(pk=self.club.pk)
+        self.assertEqual(club.active_swimmer_count, 1)
 
     def test_trainer_dashboard_hides_inactive_and_ended_club_assignments(self):
         inactive_club = Klub.objects.create(

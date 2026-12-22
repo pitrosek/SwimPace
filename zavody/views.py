@@ -419,10 +419,11 @@ def coach_dashboard(request):
     if not Trener.objects.filter(uzivatel=request.user).exists():
         return redirect("profile")
 
+    today = timezone.localdate()
     active_assignments = TreneriKlubu.objects.filter(
         trener__uzivatel=request.user,
         je_aktivni=True,
-        zacatek_pusobeni__lte=timezone.localdate(),
+        zacatek_pusobeni__lte=today,
         konec_pusobeni__isnull=True,
         klub__je_aktivni=True,
     )
@@ -437,7 +438,16 @@ def coach_dashboard(request):
         .annotate(
             active_swimmer_count=Count(
                 "clenstvi",
-                filter=Q(clenstvi__stav=StavClenstvi.AKTIVNI),
+                filter=(
+                    Q(
+                        clenstvi__stav=StavClenstvi.AKTIVNI,
+                        clenstvi__zacatek_clenstvi__lte=today,
+                    )
+                    & (
+                        Q(clenstvi__konec_clenstvi__isnull=True)
+                        | Q(clenstvi__konec_clenstvi__gte=today)
+                    )
+                ),
                 distinct=True,
             )
         )
