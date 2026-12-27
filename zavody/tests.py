@@ -980,6 +980,7 @@ class PrivateSwimmerAccountTests(TestCase):
         self.assertRedirects(swimmer_response, reverse("profile"))
 
     def test_trainer_can_register_active_club_swimmer_after_creating_race(self):
+        start = timezone.localtime(timezone.now() + timedelta(days=7))
         swimmer_user = User.objects.create_user(
             username="race-entry-swimmer",
             first_name="Eva",
@@ -988,7 +989,7 @@ class PrivateSwimmerAccountTests(TestCase):
         swimmer = Plavec.objects.create(
             uzivatel=swimmer_user,
             pohlavi="zena",
-            rok_narozeni=2010,
+            rok_narozeni=start.year - 16,
         )
         ClenstviKlubu.objects.create(
             klub=self.club,
@@ -997,7 +998,6 @@ class PrivateSwimmerAccountTests(TestCase):
             stav=StavClenstvi.AKTIVNI,
             zacatek_clenstvi=date.today(),
         )
-        start = timezone.localtime(timezone.now() + timedelta(days=7))
         race = Zavod.objects.create(
             klub=self.club,
             vytvoril_trener=self.trainer,
@@ -2114,6 +2114,53 @@ class PrivateSwimmerAccountTests(TestCase):
             "Skutečná docházka",
         )
 
+    def test_trainer_cannot_record_attendance_for_swimmer_outside_training_club(self):
+        other_club = Klub.objects.create(
+            mesto=self.club.mesto,
+            vytvoril_uzivatel=self.admin,
+            nazev="Jiný klub docházky",
+        )
+        outside_user = User.objects.create_user(username="outside-attendance-swimmer")
+        outside_swimmer = Plavec.objects.create(
+            uzivatel=outside_user,
+            pohlavi="muz",
+            rok_narozeni=2011,
+        )
+        ClenstviKlubu.objects.create(
+            klub=other_club,
+            plavec=outside_swimmer,
+            vytvoril_trener=self.trainer,
+            stav=StavClenstvi.AKTIVNI,
+            zacatek_clenstvi=date.today() - timedelta(days=5),
+        )
+        start = timezone.now() - timedelta(days=2)
+        training = Trenink.objects.create(
+            klub=self.club,
+            vytvoril_trener=self.trainer,
+            nazev="Docházka vlastního klubu",
+            zacatek=start,
+            konec=start + timedelta(hours=1),
+        )
+
+        response = self.client.post(
+            reverse("trainer_training_detail", args=(training.pk,)),
+            {
+                "action": "save_attendance",
+                "dochazka-TOTAL_FORMS": 1,
+                "dochazka-INITIAL_FORMS": 1,
+                "dochazka-MIN_NUM_FORMS": 0,
+                "dochazka-MAX_NUM_FORMS": 500,
+                "dochazka-0-plavec_id": outside_swimmer.pk,
+                "dochazka-0-stav": StavDochazky.PRITOMEN,
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("trainer_training_detail", args=(training.pk,)),
+        )
+        self.assertFalse(Dochazka.objects.filter(trenink=training).exists())
+
     def test_trainer_cannot_record_actual_training_data_before_it_ends(self):
         start = timezone.now() + timedelta(days=1)
         training = Trenink.objects.create(
@@ -2831,11 +2878,21 @@ class AdminManagementTests(TestCase):
         self.assertEqual(attendance["prijdu_count"], 1)
         self.assertEqual(attendance["neprijdu_count"], 1)
         self.assertEqual(
-            list(attendance["attended_trainings"].values_list("pk", flat=True)),
+            list(
+                attendance["attended_trainings"].values_list(
+                    "trenink_id",
+                    flat=True,
+                )
+            ),
             [attended_training.pk],
         )
         self.assertEqual(
-            set(attendance["missed_trainings"].values_list("pk", flat=True)),
+            set(
+                attendance["missed_trainings"].values_list(
+                    "trenink_id",
+                    flat=True,
+                )
+            ),
             {missed_training.pk, excused_training.pk},
         )
         self.assertContains(response, "Docházka na tréninky")

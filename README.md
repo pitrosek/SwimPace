@@ -15,7 +15,7 @@ Cílem je vytvořit přehledný systém, kde:
 - administrátor zakládá kluby, trenérské účty a přiřazuje trenéry ke klubům,
 - trenéři spravují plavce a závody pouze v klubech, ke kterým jsou přiřazeni,
 - trenéři přihlašují své svěřence na závody a po skončení zadávají skutečné výsledky,
-- plavci vidí své závody, časy, umístění, body a osobní rekordy,
+- plavci vidí své závody, časy, umístění a body,
 - každý uživatel vidí pouze části aplikace odpovídající jeho účtu a klubovým vazbám,
 - součástí je plánování tréninků, předběžné odpovědi plavců, skutečná docházka
   a statistiky závodních výsledků.
@@ -69,7 +69,7 @@ Administrátor vytvoří klub a trenérský účet
 - účet a aktivní členství mu vytvoří trenér jeho klubu; veřejná registrace není povolena,
 - při prvním přihlášení změní dočasné heslo,
 - vidí svůj profil, závody a výsledky v rozsahu svých klubových členství,
-- vidí své závody, časy, umístění, body a osobní rekordy,
+- vidí své závody, časy, umístění a body,
 - **nemůže** měnit oficiální výsledky.
 
 Uživatel může mít současně profil plavce i trenéra. Profily `Plavec` a
@@ -347,8 +347,8 @@ Vidí svůj profil a nadcházející, probíhající i proběhlé závody a tré
 v klubech, kde má aktivní členství. U nadcházejícího tréninku může odpovědět
 „Přijdu“ nebo „Nepřijdu“ a před jeho začátkem odpověď změnit. U proběhlých
 tréninků vidí trenérem zaznamenanou skutečnou účast a průběh. Po zveřejnění
-výsledků vidí své časy, umístění a body; historie časů a osobní rekordy budou
-rozšířeny v dalších krocích.
+výsledků vidí své časy, umístění a body; historie časů a osobní rekordy jsou
+plánovaným budoucím rozšířením.
 
 ### Administrátor
 Spravuje kluby a účty trenérů, přiřazuje trenéry ke klubům a má přístup k
@@ -442,9 +442,11 @@ zveřejněné výsledky; profil plavce navíc odděluje odpovědi na skončené 
 od skutečné docházky zapsané trenérem. Úplná náhrada prototypových stránek a
 důkladnější testy klubové izolace napříč všemi částmi aplikace jsou stále
 potřeba.
-Nová aplikační logika zatím nebyla samostatně ověřena proti MariaDB; automatické
-testy běží na SQLite. Migrace 0003–0005 proto zůstávají k ověření proti cílové
-MariaDB.
+Automatické testy lze spustit na SQLite i na MariaDB. Při posledním ověření
+proti MariaDB prošlo všech tehdy existujících 66 testů; po něm byl přidán další
+regresní test klubové izolace docházky. Migrace 0001–0006 jsou aplikované a
+hlavní stránky závodu a tréninku byly ověřeny v prostředí určeném pro
+předvádění projektu.
 
 ---
 
@@ -452,6 +454,7 @@ MariaDB.
 
 - [x] 1. Přepracovat cílový datový model v Django
 - [x] 2. Připravit MariaDB, Docker Compose a aplikovat databázové migrace
+- [x] 2a. Ověřit migrace a hlavní aplikační workflow proti MariaDB pro předvádění
 - [x] 3. Připravit model klubů, trenérských působení, členství a závodních dat
 - [x] 4. Vytvořit základní soukromý tok založení účtu plavce trenérem
 - [x] 5. Připravit administrátorskou stránku pro kluby, účty trenérů a přiřazení
@@ -464,13 +467,12 @@ MariaDB.
 - [x] 12. Přidat odpovědi plavců na plánované tréninky
 - [x] 13. Doplnit stavové přehledy, skutečnou docházku, její přehled v profilu
   plavce a historii tréninků
-- [ ] 14. Rozšířit dashboard plavce o historii výkonů a osobní rekordy
-- [ ] 15. Doplnit testy oprávnění, klubových intervalů a závodního workflow
-- [ ] 16. Dokončit validace, přístupnost a responzivní UI
-- [ ] 17. Připravit produkční konfiguraci a nasazení
+- [ ] 14. Doplnit testy oprávnění, klubových intervalů a závodního workflow
+- [ ] 15. Dokončit validace, přístupnost a responzivní UI
 
 ### 🚀 Budoucí rozšíření
 
+- historie závodních výkonů a osobní rekordy plavce,
 - import programu závodu ze souboru (například rozpisu ČSPS): trenér nahraje
   soubor a aplikace z něj předvyplní program závodu, zejména disciplíny a jejich
   pořadí; konkrétní podporované formáty a rozsah importovaných údajů se určí
