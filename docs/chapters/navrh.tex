@@ -1,0 +1,72 @@
+\section{Uživatelé a role}
+Systém rozlišuje tři pracovní role:
+\begin{description}[style=nextline]
+    \item[Administrátor] Zakládá kluby a účty trenérů a přiřazuje trenéry
+          ke klubům. Spravuje globální katalogy v administraci.
+    \item[Trenér] Pracuje pouze v klubech, ve kterých má aktivní působení.
+          Vytváří účty plavců, spravuje členství a plánuje závody a tréninky.
+    \item[Plavec] Zobrazuje klubové akce v klubech, kde má platné aktivní
+          členství, odpovídá na plánované tréninky a čte zveřejněné výsledky.
+\end{description}
+
+Role nejsou založeny na názvu účtu nebo názvu klubu. Účet může mít samostatný
+profil plavce i trenéra; konkrétní rozsah oprávnění vyplývá z databázových
+vazeb a časové platnosti členství či trenérského působení.
+
+\section{Funkční požadavky}
+Z požadavků aplikace vyplývají hlavní scénáře:
+\begin{enumerate}
+    \item Administrátor založí klub a trenérský účet a propojí trenéra s klubem.
+    \item Trenér vytvoří plavce, případně připraví import více plavců ze souboru
+          CSV, a přidá je do svého klubu.
+    \item Trenér plánuje klubový závod, vybere individuální disciplíny
+          a registruje způsobilé plavce.
+    \item Po skončení závodu trenér zapíše skutečné výsledky; plavec si může
+          zobrazit zveřejněný výsledek.
+    \item Trenér naplánuje trénink. Plavec před jeho začátkem uloží odpověď
+          „Přijdu“ nebo „Nepřijdu“.
+    \item Po skončení tréninku trenér zaznamená jeho skutečný průběh a docházku.
+\end{enumerate}
+
+\section{Datový model}
+Model rozděluje údaje o přihlášení, sportovních profilech, klubech a akcích.
+Model Django \texttt{User} uchovává účet. Na něj se vážou \texttt{Plavec}
+a \texttt{Trener}. Entita \texttt{Klub} odkazuje na město a stát. Vazební
+modely \texttt{TreneriKlubu} a \texttt{ClenstviKlubu} ukládají působení či
+členství včetně začátku a případného konce, takže historie zůstává zachována.
+
+Závod patří jednomu klubu. Jeho disciplíny jsou záznamy \texttt{DisciplinyZavodu},
+které spojují závod s katalogovou disciplínou a věkovou kategorií. Přihláška
+spojuje plavce s konkrétní disciplínou závodu. Výsledek patří přihlášce a části
+závodu; aktuální obrazovka zapisuje výsledky finálové části. Čas se uchovává
+jako celé setiny sekundy, například 1:04,37 jako 6437.
+
+Trénink patří klubu. Odpověď plavce před tréninkem a trenérem zaznamenaná
+docházka jsou odlišné záznamy, protože vyjadřují odlišné skutečnosti.
+
+\begin{figure}[ht]
+    \centering
+    \resizebox{\textwidth}{!}{\input{figures/data-model}}
+    \caption{Zjednodušené vazby hlavních entit aplikace SwimPace.}
+    \label{fig:datovy-model}
+\end{figure}
+
+\section{Oddělení klubových dat}
+Trenérské pohledy nejprve ověřují aktivní přiřazení trenéra ke klubu a následné
+dotazy omezují na jeho oprávněné kluby. Plavecké pohledy obdobně vycházejí
+z aktivních členství plavce. Při načítání konkrétního závodu či tréninku je
+ověřena příslušnost události k takovému klubu; znalost identifikátoru v URL sama
+o sobě přístup neposkytuje.
+
+Historická členství a trenérská působení mají počáteční a koncové datum.
+Při výběru členů pro konkrétní trénink se kontroluje, zda členství pokrývalo
+datum daného tréninku. Při registraci do disciplíny se kontroluje klubová
+příslušnost, věková kategorie podle kalendářního roku závodu a pohlavní
+kategorie.
+
+\begin{figure}[ht]
+    \centering
+    \resizebox{\textwidth}{!}{\input{figures/workflows}}
+    \caption{Hlavní scénáře správy závodu a tréninku.}
+    \label{fig:workflow}
+\end{figure}

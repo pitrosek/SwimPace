@@ -495,6 +495,11 @@ SwimPace/
 ├── Dockerfile
 ├── compose.yaml
 ├── manage.py
+├── docs/
+│   ├── main.tex
+│   ├── chapters/
+│   ├── figures/
+│   └── image/
 ├── plavecke_zavody/
 │   ├── settings.py
 │   ├── urls.py
@@ -508,19 +513,26 @@ SwimPace/
     ├── admin.py
     ├── views.py
     ├── tests.py
-    ├── migrations/
-    │   ├── 0001_initial_private_club_model.py
-    │   └── 0002_require_vekova_kategorie.py
+    ├── migrations/ (0001–0006)
     └── templates/
-        ├── base.html
-        └── zavody/
-            ├── admin_management.html
-            ├── create_swimmer.html
-            └── change_password.html
 ```
 
 V adresáři šablon jsou také starší stránky prototypu; budou postupně
 nahrazeny novým klubovým rozhraním.
+
+### Dokumentace v LaTeXu
+
+Zdrojový dokument je `docs/main.tex`. Text kapitol je rozdělen do souborů v
+`docs/chapters/`, diagramy jsou v `docs/figures/` a obrázky titulní strany
+v `docs/image/`. Dokument obsahuje vlastní schémata datového modelu a pracovních
+postupů i snímky přihlašovací obrazovky a rozhraní všech tří rolí. Pro vytvoření
+PDF spusťte pdfLaTeX dvakrát, aby se správně vygeneroval obsah a odkazy:
+
+```bash
+cd docs
+pdflatex -interaction=nonstopmode main.tex
+pdflatex -interaction=nonstopmode main.tex
+```
 
 ---
 

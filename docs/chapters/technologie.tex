@@ -1,0 +1,37 @@
+\section{Python}
+Python je programovací jazyk použitý pro aplikační logiku serverové části
+SwimPace. Zdrojové soubory aplikace definují datové modely, formuláře,
+zpracování požadavků, oprávnění a testy. Projektový kontejner používá
+interpret Pythonu 3.12 \cite{python}.
+
+\section{Django}
+Django je webový framework pro Python. SwimPace využívá jeho ORM pro práci
+s relační databází, modely a migrace pro správu schématu, formuláře pro
+validaci vstupu a šablony pro generování HTML. Přihlašování je založeno na
+vestavěném uživatelském modelu Django; klubové profily plavce a trenéra jsou
+navázány na uživatelský účet. Framework také poskytuje ochranu formulářů
+odesílaných metodou POST pomocí CSRF tokenu \cite{django}.
+
+\section{MariaDB}
+MariaDB je relační databáze cílová pro běžící předváděcí prostředí aplikace.
+Data jsou rozdělená do tabulek propojených cizími klíči; jedinečné a kontrolní
+omezení chrání vybrané invarianty přímo v databázi. Django komunikuje přes
+backend kompatibilní s MySQL a používá kódování UTF-8 pro plnou podporu
+českého textu \cite{mariadb}.
+
+Automatické testy lze spustit jak nad SQLite, tak nad MariaDB. Databáze
+použitá testovacím runnerem je oddělena od hlavní databáze projektu.
+
+\section{Uživatelské rozhraní}
+Stránky jsou generovány pomocí Django Templates. Bootstrap 5.3 poskytuje rozvržení
+založené na řádcích a sloupcích, formulářové prvky, karty, tabulky a modální
+dialogy; šablony tak mohou reagovat na šířku obrazovky. Ikony jsou použity pro
+doplnění navigačních a stavových prvků \cite{bootstrap}.
+
+\section{Docker Compose a vývojové prostředí}
+Docker Compose spouští dva hlavní služby: webovou aplikaci Django a server
+MariaDB. Databáze ukládá data do pojmenovaného Docker volume, aby zůstala
+zachována i po zastavení kontejnerů. Webová služba čeká na zdravotní kontrolu
+databáze, při startu aplikuje migrace a následně spouští vývojový server.
+Compose usnadňuje opakovatelné lokální spuštění obou služeb
+\cite{docker}.

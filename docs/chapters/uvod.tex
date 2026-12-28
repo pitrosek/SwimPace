@@ -1,0 +1,37 @@
+\section*{Vymezení tématu}
+Správa činnosti plaveckého klubu zahrnuje evidenci plavců a trenérů, plánování
+tréninků a závodů, zaznamenávání účasti a uchovávání sportovních výsledků.
+Pokud jsou tyto informace vedeny odděleně nebo předávány neformálně, může být
+obtížné udržet je aktuální a dohledat je pro konkrétního člena či klub.
+
+Tato práce se zabývá návrhem a realizací webové aplikace SwimPace, která
+soustřeďuje vybrané klubové činnosti do jednoho systému. Aplikace je zamýšlena
+pro prostředí školního projektu a předvádí běžné pracovní postupy administrátora,
+trenéra a plavce.
+
+\section*{Cíl práce}
+Hlavním cílem je vytvořit funkční webovou aplikaci, která propojuje správu
+klubu, závodů a tréninků a přitom odděluje data jednotlivých klubů. Dílčími
+cíli jsou:
+\begin{itemize}[nosep]
+    \item navrhnout relační datový model pro účty, klubová členství, závody,
+          registrace, výsledky, tréninky a docházku,
+    \item rozlišit oprávnění administrátora, trenéra a plavce,
+    \item umožnit trenérovi spravovat členy, plánovat klubové akce a zapisovat
+          jejich skutečný průběh,
+    \item umožnit plavci zobrazit své klubové akce a odpovědět na plánovaný
+          trénink,
+    \item ověřit aplikaci automatickými testy a provozem nad MariaDB.
+\end{itemize}
+
+Součástí aktuálního rozsahu jsou individuální závodní disciplíny a výsledky
+finálové části. Osobní rekordy, historie výkonů, štafety, vícekolové výsledky
+a import závodního programu ze souboru jsou plánovaná rozšíření, nikoli
+deklarované funkce současné verze.
+
+\section*{Postup řešení a členění dokumentu}
+Nejprve jsou popsány použité technologie a požadavky na systém. Následuje návrh
+datového modelu a pravidel přístupu. Další část vysvětluje implementaci
+uživatelských účtů, závodů a tréninků. Uživatelská příručka shrnuje hlavní
+postupy pro jednotlivé role. Závěrečné kapitoly popisují testování, ověření
+MariaDB, dosažené výsledky a omezení projektu.

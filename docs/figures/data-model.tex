@@ -1,0 +1,35 @@
+\begin{tikzpicture}[
+    entity/.style={draw, rounded corners, align=center, minimum width=2.8cm,
+        minimum height=0.8cm, fill=blue!7},
+    relation/.style={-{Stealth[length=2mm]}, thick},
+    node distance=1.35cm and 1.7cm
+]
+    \node[entity] (user) {Uživatelský účet\\\texttt{User}};
+    \node[entity, below left=of user] (swimmer) {Plavec\\\texttt{Plavec}};
+    \node[entity, below right=of user] (coach) {Trenér\\\texttt{Trener}};
+    \node[entity, below=of swimmer] (membership) {Členství\\\texttt{ClenstviKlubu}};
+    \node[entity, below=of coach] (assignment) {Působení trenéra\\\texttt{TreneriKlubu}};
+    \node[entity, below right=of membership] (club) {Klub\\\texttt{Klub}};
+    \node[entity, below=of club] (race) {Závod\\\texttt{Zavod}};
+    \node[entity, left=of race] (training) {Trénink\\\texttt{Trenink}};
+    \node[entity, below=of race] (entry) {Disciplína závodu\\\texttt{DisciplinyZavodu}};
+    \node[entity, below=of entry] (registration) {Registrace\\\texttt{Registrace}};
+    \node[entity, right=of entry] (race-part) {Část závodu\\\texttt{CastZavodu}};
+    \node[entity, below=of registration] (result) {Výsledek\\\texttt{Vysledek}};
+
+    \draw[relation] (user) -- (swimmer);
+    \draw[relation] (user) -- (coach);
+    \draw[relation] (swimmer) -- (membership);
+    \draw[relation] (coach) -- (assignment);
+    \draw[relation] (membership) -- (club);
+    \draw[relation] (assignment) -- (club);
+    \draw[relation] (club) -- (race);
+    \draw[relation] (club) -- (training);
+    \draw[relation] (race) -- (entry);
+    \draw[relation] (entry) -- (registration);
+    \draw[relation] (entry) -- (race-part);
+    \draw[relation] (swimmer.west) .. controls +(-1.0,0) and +(-1.0,0) ..
+        (registration.west);
+    \draw[relation] (registration) -- (result);
+    \draw[relation] (race-part) to[bend left=18] (result.east);
+\end{tikzpicture}

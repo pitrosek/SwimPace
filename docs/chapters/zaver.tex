@@ -1,0 +1,18 @@
+Cílem práce bylo navrhnout a vytvořit webovou aplikaci pro podporu vybraných
+činností plaveckého klubu. SwimPace propojuje správu účtů a členství s
+plánováním závodů a tréninků. Trenérovi umožňuje přihlašovat způsobilé plavce
+do individuálních disciplín, po skončení závodu zadávat výsledky a po skončení
+tréninku zaznamenat jeho průběh a docházku. Plavec může prohlížet akce svých
+klubů, odpovídat na nadcházející tréninky a zobrazovat zveřejněné výsledky.
+
+Návrh odděluje profily trenéra a plavce od přihlašovacího účtu a uchovává
+členství v klubu s časovou platností. Oprávnění jednotlivých rolí se kontrolují
+na straně serveru a klubové dotazy omezují podle aktivních přiřazení či
+členství. Aplikace je sestavena v Pythonu s frameworkem Django a pro školní
+předvádění je provozována nad MariaDB v prostředí Docker Compose.
+
+Vývoj projektu zahrnoval automatické testy i ověření hlavních scénářů v
+MariaDB. Další práce se může soustředit na rozšíření testů a vylepšování
+rozhraní. Štafety, vícekolové výsledky, import programu závodu, osobní rekordy,
+notifikace a chat zůstávají mimo aktuální rozsah a jsou pouze námětem pro
+budoucí rozšíření.

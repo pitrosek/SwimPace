@@ -1,0 +1,46 @@
+\section{Struktura aplikace}
+Projekt tvoří konfigurační balíček Django \texttt{plavecke\_zavody} a aplikační
+balíček \texttt{zavody}. V aplikaci jsou modely v souboru
+\texttt{zavody/models.py}, formuláře v \texttt{forms.py}, pohledy v
+\texttt{views.py}, HTML šablony v \texttt{templates/zavody/} a verzované
+databázové změny v \texttt{migrations/}. Automatické testy jsou soustředěny
+v \texttt{zavody/tests.py}.
+
+\section{Účty a členství}
+Veřejná registrace není povolena. Administrátor vytváří klub a trenérský
+účet; trenérovi přiřadí klub. Trenér založí účet plavce v konkrétním
+oprávněném klubu a vytvoří k němu klubové členství. U účtu vytvořeného
+trenérem se ukládá příznak vyžadující změnu dočasného hesla při prvním
+přihlášení.
+
+Import plavců přijímá CSV, zkontroluje záhlaví, hodnoty a duplicity a nejdříve
+zobrazí náhled. Účty se vytvářejí až po potvrzení validního náhledu; citlivé
+údaje jsou předány jako jednorázový výstup. Členství lze ukončit bez mazání
+uživatelského účtu a historických vazeb.
+
+\section{Závody a výsledky}
+Závod obsahuje klub, tvůrčího trenéra, název, interval začátku a konce, místo
+a délku bazénu. Systém vyhodnocuje stav akce z časových údajů. Před začátkem
+lze upravit závod a přihlásit plavce. Formulář zobrazuje pouze způsobilé
+plavce a server validaci opakuje i při odeslání požadavku.
+
+U přihlášky může trenér nepovinně uvést číslo rozplavby a přihlášený čas.
+Po skončení závodu zadává skutečný čas, umístění, body a poznámku. Přihlášený
+a dosažený čas jsou oddělená pole. Výsledek se může zobrazit plavci až po
+zveřejnění.
+
+\section{Tréninky a docházka}
+Trenér vytvoří trénink s termínem, místem, popisem a plánem. Plavec může
+před začátkem uložit či změnit odpověď na účast. V detailu trenér vidí
+potvrzené účastníky, odmítnuté účasti a plavce bez odpovědi.
+
+Po skončení tréninku trenér může uložit skutečný průběh a pro jednotlivé
+plavce nastavit „Přítomen“, „Nepřítomen“ nebo „Omluven“. Nevyplněný stav
+zůstává nezaznamenaný a nepovažuje se automaticky za absenci. Odpovědi plavců
+na skončené tréninky jsou v profilu zobrazeny odděleně od skutečné docházky.
+
+\section{Rozhraní a nasazení pro předvádění}
+Stránky jsou renderovány na serveru šablonami Django. Aplikace i MariaDB jsou
+spouštěny pomocí Docker Compose. Při startu webového kontejneru se aplikují
+migrace; databázová data jsou uchovávána v pojmenovaném svazku. Jde o vývojové
+prostředí pro školní projekt a předvádění, nikoli o popis produkčního nasazení.

@@ -1,0 +1,37 @@
+\section{Automatické testování}
+Automatické testy ověřují důležité části aplikace: vytváření účtů, časovou
+platnost členství, přístup trenéra pouze do přiřazených klubů, přístup plavce
+pouze do klubů s platným členstvím, práci se závody a zápis skutečné docházky.
+Zahrnují také pokusy o nepovolené operace, například podvržení plavce z jiného
+klubu při ukládání docházky.
+
+Testy lze spustit příkazem:
+\begin{verbatim}
+python manage.py test zavody
+\end{verbatim}
+
+V aktuálním ověřeném běhu prošlo všech 67 testů na SQLite. Při dřívějším běhu
+proti MariaDB prošlo 66 tehdy existujících testů; nový test izolace docházky
+byl přidán později a jeho opakované spuštění proti MariaDB je vhodné provést
+před konečným odevzdáním.
+
+\section{Ověření MariaDB}
+Předváděcí prostředí používá MariaDB 11.4. Migrace aplikace jsou označené jako
+provedené v rozsahu 0001 až 0006 a příkaz Django \texttt{check} skončil bez
+hlášených problémů. V MariaDB byly ručně otevřeny hlavní stránky detailu
+tréninku a závodu. Při testování byla použita zvláštní testovací databáze,
+která byla po skončení testu odstraněna; hlavní data klubu nebyla součástí
+testovací databáze.
+
+\section{Omezení a další rozvoj}
+Aktuální závodní workflow se soustředí na individuální disciplíny a výsledky
+finálové části. V aplikaci zatím není hotové sestavování štafet ani zapisování
+výsledků rozplaveb a semifinále. Mezi další plánovaná rozšíření patří import
+programu závodu ze souboru, historie výkonů a osobní rekordy, pozvánky,
+notifikace a komunikace v chatu. Tato rozšíření nejsou prezentována jako
+součást dokončené implementace.
+
+Projekt zůstává školní aplikací s vývojovým prostředím Docker Compose.
+Předmětem další práce je rozšíření testů oprávnění, klubové izolace a
+uživatelského rozhraní, včetně ověření přístupnosti a zobrazení na různých
+velikostech obrazovky.

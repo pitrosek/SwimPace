@@ -1,0 +1,21 @@
+\begin{tikzpicture}[
+    process/.style={draw, rounded corners, align=center, text width=3.0cm,
+        minimum height=0.9cm, fill=blue!7},
+    decision/.style={draw, diamond, aspect=2.0, align=center, text width=2.5cm,
+        fill=orange!12},
+    arrow/.style={-{Stealth[length=2mm]}, thick},
+    node distance=0.75cm and 1.4cm
+]
+    \node[process] (club) {Klub a přiřazení trenéra};
+    \node[process, right=of club] (event) {Trenér plánuje závod nebo trénink};
+    \node[decision, right=of event] (finished) {Akce skončila?};
+    \node[process, below=of finished] (before) {Před akcí: přihlášky nebo RSVP};
+    \node[process, right=of finished] (after) {Po akci: výsledky nebo skutečná docházka};
+    \node[process, below=of after] (swimmer) {Plavec zobrazí klubové údaje};
+
+    \draw[arrow] (club) -- (event);
+    \draw[arrow] (event) -- (finished);
+    \draw[arrow] (finished) -- node[left, font=\small] {ne} (before);
+    \draw[arrow] (finished) -- node[above, font=\small] {ano} (after);
+    \draw[arrow] (after) -- (swimmer);
+\end{tikzpicture}

@@ -1,0 +1,198 @@
+\documentclass[12pt,a4paper,twoside,openright]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage{cmap}
+\usepackage[T1]{fontenc}
+\usepackage[czech]{babel}
+\usepackage{tgpagella}
+\usepackage[scale=0.92]{tgheros}
+\usepackage{sectsty}
+\usepackage[
+    top=2.5cm,
+    bottom=2.5cm,
+    inner=3.5cm,
+    outer=1.5cm
+]{geometry}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{setspace}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+
+\onehalfspacing
+\allsectionsfont{\sffamily\bfseries}
+\captionsetup[figure]{justification=centering,singlelinecheck=false}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{1}
+\setlength{\emergencystretch}{3em}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    urlcolor=blue,
+    citecolor=black,
+    pdftitle={SwimPace -- dokumentace},
+    pdfsubject={Závěrečná studijní práce}
+}
+
+\newcommand{\schoolname}{Střední škola průmyslová a umělecká, Opava}
+\newcommand{\authorname}{DOPLNIT JMÉNO AUTORA}
+\newcommand{\studyfield}{DOPLNIT KÓD A NÁZEV OBORU}
+\newcommand{\specialization}{DOPLNIT ZAMĚŘENÍ}
+\newcommand{\classname}{DOPLNIT TŘÍDU}
+\newcommand{\schoolyear}{DOPLNIT ŠKOLNÍ ROK}
+\newcommand{\submissiondate}{DOPLNIT DATUM ODEVZDÁNÍ}
+\newcommand{\projecttitle}{SwimPace}
+\newcommand{\projectsubtitle}{Webová aplikace pro správu plaveckého klubu}
+
+\begin{document}
+\begin{titlepage}
+    \thispagestyle{empty}
+    \begin{center}
+        \includegraphics[width=0.62\textwidth]{image/logo-skoly.png}
+
+        \vspace{1.5cm}
+        {\Large\bfseries ZÁVĚREČNÁ STUDIJNÍ PRÁCE\par}
+        \vspace{0.25cm}
+        {\large dokumentace\par}
+
+        \vspace{1.3cm}
+        {\LARGE\bfseries \projecttitle\par}
+        \vspace{0.3cm}
+        {\large \projectsubtitle\par}
+
+        \vspace{0.8cm}
+        \includegraphics[width=0.78\textwidth]{image/programovani-02.jpg}
+    \end{center}
+
+    \vfill
+    \begin{tabular}{@{}ll}
+        \textbf{Autor:} & \authorname \\
+        \textbf{Obor:} & \studyfield \\
+        & \specialization \\
+        \textbf{Třída:} & \classname \\
+        \textbf{Školní rok:} & \schoolyear
+    \end{tabular}
+\end{titlepage}
+
+\cleardoublepage
+\thispagestyle{plain}
+\chapter*{Poděkování}
+\addcontentsline{toc}{chapter}{Poděkování}
+% Volitelné: poděkování vedoucímu práce a dalším osobám.
+
+\cleardoublepage
+\chapter*{Prohlášení}
+\addcontentsline{toc}{chapter}{Prohlášení}
+% Doplňte přesné znění prohlášení požadované školou.
+
+\vfill
+\noindent V Opavě dne \submissiondate
+
+\vspace{2cm}
+\noindent\makebox[0.48\textwidth]{\hrulefill}
+
+\noindent podpis autora
+
+\cleardoublepage
+\chapter*{Abstrakt}
+\addcontentsline{toc}{chapter}{Abstrakt}
+SwimPace je webová aplikace určená pro správu plaveckého klubu. Jejím cílem je
+zjednodušit každodenní práci trenérů a zpřístupnit plavcům přehled jejich
+klubových aktivit. Aplikace rozlišuje administrátory, trenéry a plavce a jejich
+oprávnění odvozuje od účtu a evidovaných vazeb na klub. Trenér může spravovat
+členství, plánovat závody a tréninky, přihlašovat plavce do individuálních
+disciplín a po skončení závodu zadávat výsledky. U tréninků mohou plavci předem
+označit svou plánovanou účast; po skončení trenér zapisuje skutečnou docházku.
+Projekt je vytvořen v Pythonu s frameworkem Django a relační databází MariaDB.
+Dokumentace popisuje analýzu, návrh datového modelu, implementaci, ovládání a
+testování aplikace včetně ověření proti MariaDB.
+
+\medskip
+\noindent\textbf{Klíčová slova:} SwimPace, plavecký klub, Django, MariaDB
+
+\vspace{1cm}
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+SwimPace is a web application for managing a swimming club. Its purpose is to
+support coaches in their daily work and give swimmers an overview of their
+club activities. The application distinguishes administrators, coaches and
+swimmers, and derives their permissions from user accounts and club
+assignments. Coaches manage memberships, schedule competitions and training
+sessions, register swimmers for individual events and enter results after a
+competition. Swimmers can submit their planned attendance before a training
+session, while coaches record actual attendance after it ends. The project is
+implemented in Python using the Django framework and the MariaDB relational
+database. This document describes the analysis, data model, implementation,
+user workflows and testing, including verification against MariaDB.
+
+\medskip
+\noindent\textbf{Keywords:} SwimPace, swimming club, Django, MariaDB
+
+\cleardoublepage
+\tableofcontents
+\cleardoublepage
+
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\chapter*{Úvod}
+\addcontentsline{toc}{chapter}{Úvod}
+\input{chapters/uvod}
+
+\chapter{Využité technologie}
+\input{chapters/technologie}
+
+\chapter{Analýza a návrh aplikace}
+\input{chapters/navrh}
+
+\chapter{Implementace}
+\input{chapters/implementace}
+
+\chapter{Uživatelská příručka}
+\input{chapters/prirucka}
+
+\chapter{Testování a výsledky}
+\input{chapters/testovani}
+
+\chapter*{Závěr}
+\addcontentsline{toc}{chapter}{Závěr}
+\input{chapters/zaver}
+
+\begin{thebibliography}{99}
+\bibitem{django}
+Django Software Foundation.
+\emph{Django documentation} [online].
+Dostupné z: \url{https://docs.djangoproject.com/}
+[cit. 2026-12-28].
+
+\bibitem{python}
+Python Software Foundation.
+\emph{Python 3 documentation} [online].
+Dostupné z: \url{https://docs.python.org/3/}
+[cit. 2026-12-28].
+
+\bibitem{mariadb}
+MariaDB Foundation.
+\emph{MariaDB Server Documentation} [online].
+Dostupné z: \url{https://mariadb.com/docs/server/}
+[cit. 2026-12-28].
+
+\bibitem{bootstrap}
+The Bootstrap Authors.
+\emph{Bootstrap documentation} [online].
+Dostupné z: \url{https://getbootstrap.com/docs/}
+[cit. 2026-12-28].
+
+\bibitem{docker}
+Docker Inc.
+\emph{Docker Compose documentation} [online].
+Dostupné z: \url{https://docs.docker.com/compose/}
+[cit. 2026-12-28].
+\end{thebibliography}
+
+\end{document}

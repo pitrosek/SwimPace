@@ -1,0 +1,139 @@
+\section{Přihlášení}
+Uživatelské účty vytváří administrátor nebo trenér. Uživatel se přihlásí
+jménem a heslem na přihlašovací stránce. Pokud účet vyžaduje změnu dočasného
+hesla, aplikace nejprve nabídne jeho změnu a do ostatních částí účtu uživatele
+nepustí.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.82\textwidth]{image/prihlaseni.png}
+    \caption{Přihlašovací obrazovka aplikace SwimPace.}
+    \label{fig:prihlaseni}
+\end{figure}
+
+Po přihlášení se uživatel dostane do části odpovídající jeho roli.
+Administrátor používá stránku správy klubů a trenérů, trenér má vlastní
+přehled klubu, plavců a nadcházejících akcí a plavec svůj přehled klubových
+závodů, tréninků a docházky. Trenérský a plavecký přehled jsou samostatné
+obrazovky s obsahem přizpůsobeným jejich oprávněním.
+
+\section{Administrátor}
+Administrátor otevře stránku správy a může založit klub, vytvořit účet trenéra
+a přiřadit trenéra ke klubu. Tato role má přístup ke globální správě, nikoli
+proto, že by sdílela klubová oprávnění trenéra, ale díky zvláštnímu
+administrátorskému oprávnění.
+
+Na stránce správy administrátor vyplní údaje klubu nebo nového trenéra.
+Při vytváření trenéra může rovnou zvolit klub. Samostatný formulář umožňuje
+přiřadit existujícího trenéra ke klubu; níže jsou zobrazeny také aktivní
+působení trenérů a přehled klubů.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.88\textwidth]{image/admin-vytvoreni.png}
+    \caption{Formuláře pro vytvoření klubu a účtu trenéra.}
+    \label{fig:admin-vytvoreni}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.88\textwidth]{image/admin-kluby.png}
+    \caption{Přiřazení trenéra ke klubu a přehled aktivních trenérských působení a klubů. Jméno trenéra je anonymizováno.}
+    \label{fig:admin-prirazeni}
+\end{figure}
+
+\section{Trenér}
+Po přihlášení trenér uvidí své aktivní kluby a jejich počet aktivních plavců,
+nadcházející závody a tréninky. Z přehledu může vytvořit účet plavce, případně
+nahrát CSV a projít jeho náhled před potvrzením. Trenér může také ukončit
+členství plavce; účet a historie se tím nemažou.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.88\textwidth]{image/trener-prehled.png}
+    \caption{Přehled trenéra s kluby, nadcházejícími závody a plánovanými tréninky.}
+    \label{fig:trener-prehled}
+\end{figure}
+
+Při vytváření závodu trenér vybere klub, termín, místo, délku bazénu a jednu
+či více disciplín včetně kategorií. V detailu závodu přihlásí způsobilé plavce
+a podle potřeby zadá číslo rozplavby a přihlášený čas. Po skončení závodu
+vyplní skutečné výsledky.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.66\textwidth]{image/trener-zavod.png}
+    \caption{Formulář trenéra pro naplánování závodu a výběr jeho disciplín.}
+    \label{fig:trener-zavod}
+\end{figure}
+
+Při plánování tréninku trenér zadá čas a informace o plánu. Po skončení otevře
+detail akce, zapíše skutečný průběh a nastaví docházku. Plavci bez vyplněného
+stavu nejsou automaticky zařazeni mezi nepřítomné.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.72\textwidth]{image/trener-trenink.png}
+    \caption{Formulář pro naplánování tréninku včetně pole pro jeho plán.}
+    \label{fig:trener-trenink}
+\end{figure}
+
+\FloatBarrier
+\subsection{Můj profil}
+Trenérský profil zobrazuje údaje účtu, aktivní působení v klubu a seznam
+svěřených plavců. Trenér zde může přejít k vytvoření účtu dalšího plavce nebo
+ukončit jeho členství v klubu. Snímky zachycují horní část profilu a její
+pokračování; osobní údaje byly anonymizovány.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.78\textwidth]{image/profil-trener-horni.png}
+    \caption{Horní část profilu trenéra s klubem, svěřenci a nastavením účtu.}
+    \label{fig:profil-trener-horni}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.88\textwidth]{image/profil-trener-dolni.png}
+    \caption{Pokračování profilu trenéra se seznamem svěřenců a údaji o roli.}
+    \label{fig:profil-trener-dolni}
+\end{figure}
+
+\FloatBarrier
+\section{Plavec}
+Plavec vidí kluby, v nichž má platné aktivní členství, a akce těchto klubů.
+U nadcházejícího tréninku může zvolit „Přijdu“ nebo „Nepřijdu“ a před jeho
+začátkem odpověď změnit. Po skončení tréninku uvidí skutečný stav docházky
+zapsaný trenérem a případný skutečný průběh.
+
+V detailu závodu plavec zobrazí disciplíny a přihlášené účastníky. Po zveřejnění
+výsledků vidí svůj dosažený čas, umístění a body. Plavec nemůže výsledky sám
+upravovat.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.88\textwidth]{image/plavec-prehled.png}
+    \caption{Plavecký přehled s kluby, závody, výsledkem a plánovaným tréninkem.}
+    \label{fig:plavec-prehled}
+\end{figure}
+
+\FloatBarrier
+\subsection{Můj profil a docházka}
+Profil plavce obsahuje jeho účetní údaje a aktivní členství. U tréninků, které
+již proběhly, zobrazuje odpovědi „Přijdu“ a „Nepřijdu“ a příslušné seznamy
+tréninků. Tyto odpovědi vyjadřují plánovanou účast; skutečnou docházku
+zaznamenává trenér samostatně.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.84\textwidth]{image/profil-plavec.png}
+    \caption{Profil plavce s klubovým členstvím a přehledem odpovědí na skončené tréninky. Osobní údaje jsou anonymizovány.}
+    \label{fig:profil-plavec}
+\end{figure}
+
+\FloatBarrier
+\section{Spuštění pro předvádění}
+Projekt se spustí podle pokynů v README příkazem Docker Compose. Lokální
+konfigurační soubor prostředí musí obsahovat vlastní hesla; jeho obsah se
+nevkládá do dokumentace. Po startu je aplikace dostupná v prohlížeči na
+lokálním portu uvedeném v nastavení Compose.
