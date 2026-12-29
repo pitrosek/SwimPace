@@ -1605,6 +1605,165 @@ class PrivateSwimmerAccountTests(TestCase):
         self.assertNotContains(response, "Budoucí závod")
         self.assertNotContains(response, "Budoucí trénink")
 
+    def test_swimmer_can_browse_all_races_and_trainings_without_trainer_actions(self):
+        swimmer_user = User.objects.create_user(username="all-events-swimmer")
+        swimmer = Plavec.objects.create(
+            uzivatel=swimmer_user,
+            pohlavi="zena",
+            rok_narozeni=2012,
+        )
+        ClenstviKlubu.objects.create(
+            klub=self.club,
+            plavec=swimmer,
+            vytvoril_trener=self.trainer,
+            stav=StavClenstvi.AKTIVNI,
+            zacatek_clenstvi=date.today() - timedelta(days=5),
+        )
+        other_club = Klub.objects.create(
+            mesto=self.club.mesto,
+            vytvoril_uzivatel=self.admin,
+            nazev="Klub mimo členství",
+        )
+        future_start = timezone.now() + timedelta(days=5)
+        past_start = timezone.now() - timedelta(days=5)
+        for club, suffix in (
+            (self.club, "Moje"),
+            (other_club, "Cizí"),
+        ):
+            for label, start in (("nadcházející", future_start), ("proběhlý", past_start)):
+                Zavod.objects.create(
+                    klub=club,
+                    vytvoril_trener=self.trainer,
+                    nazev=f"{suffix} {label} závod",
+                    zacatek=start,
+                    konec=start + timedelta(hours=2),
+                    misto="Praha",
+                    delka_bazenu_m=25,
+                )
+                Trenink.objects.create(
+                    klub=club,
+                    vytvoril_trener=self.trainer,
+                    nazev=f"{suffix} {label} trénink",
+                    zacatek=start,
+                    konec=start + timedelta(hours=1),
+                    plan="Plán",
+                )
+        self.client.force_login(swimmer_user)
+
+        dashboard_response = self.client.get(reverse("swimmer_dashboard"))
+        races_response = self.client.get(reverse("swimmer_races"))
+        trainings_response = self.client.get(reverse("swimmer_trainings"))
+
+        self.assertContains(dashboard_response, reverse("swimmer_races"))
+        self.assertContains(dashboard_response, reverse("swimmer_trainings"))
+        self.assertContains(races_response, "Moje nadcházející závod")
+        self.assertContains(races_response, "Moje proběhlý závod")
+        self.assertNotContains(races_response, "Cizí")
+        self.assertNotContains(races_response, "Naplánovat závod")
+        self.assertNotContains(races_response, "<form")
+        self.assertContains(trainings_response, "Moje nadcházející trénink")
+        self.assertContains(trainings_response, "Moje proběhlý trénink")
+        self.assertNotContains(trainings_response, "Cizí")
+        self.assertNotContains(trainings_response, "Naplánovat trénink")
+        self.assertNotContains(trainings_response, "<form")
+
+    def test_swimmer_race_detail_shows_all_published_results(self):
+        swimmer_user = User.objects.create_user(
+            username="result-detail-swimmer",
+            first_name="Eva",
+            last_name="Plavcová",
+        )
+        swimmer = Plavec.objects.create(
+            uzivatel=swimmer_user,
+            pohlavi="zena",
+            rok_narozeni=2012,
+        )
+        ClenstviKlubu.objects.create(
+            klub=self.club,
+            plavec=swimmer,
+            vytvoril_trener=self.trainer,
+            stav=StavClenstvi.AKTIVNI,
+            zacatek_clenstvi=date.today() - timedelta(days=5),
+        )
+        teammate_user = User.objects.create_user(username="result-detail-teammate")
+        teammate = Plavec.objects.create(
+            uzivatel=teammate_user,
+            pohlavi="zena",
+            rok_narozeni=2011,
+        )
+        race_start = timezone.now() - timedelta(days=3)
+        race = Zavod.objects.create(
+            klub=self.club,
+            vytvoril_trener=self.trainer,
+            nazev="Závod se zveřejněným výsledkem",
+            zacatek=race_start,
+            konec=race_start + timedelta(hours=2),
+            misto="Praha",
+            delka_bazenu_m=25,
+        )
+        discipline = DisciplinyZavodu.objects.create(
+            zavod=race,
+            disciplina=Disciplina.objects.get(kod="volny-zpusob-100"),
+            vekova_kategorie=VekovaKategorie.objects.get(kod="dospeli-19-plus"),
+            kategorie_pohlavi="zena",
+            poradi=1,
+        )
+        registration = Registrace.objects.create(
+            disciplina_zavodu=discipline,
+            plavec=swimmer,
+            vytvoril_trener=self.trainer,
+        )
+        final = CastZavodu.objects.create(
+            disciplina_zavodu=discipline,
+            typ=TypCastiZavodu.FINALE,
+            cislo=1,
+        )
+        Vysledek.objects.create(
+            registrace=registration,
+            cast_zavodu=final,
+            cas_setiny=6437,
+            umisteni=1,
+            zadal_trener=self.trainer,
+            je_zverejneny=True,
+        )
+        unpublished_part = CastZavodu.objects.create(
+            disciplina_zavodu=discipline,
+            typ=TypCastiZavodu.ROZPLAVBA,
+            cislo=1,
+        )
+        Vysledek.objects.create(
+            registrace=registration,
+            cast_zavodu=unpublished_part,
+            cas_setiny=7000,
+            zadal_trener=self.trainer,
+            je_zverejneny=False,
+        )
+        teammate_registration = Registrace.objects.create(
+            disciplina_zavodu=discipline,
+            plavec=teammate,
+            vytvoril_trener=self.trainer,
+        )
+        Vysledek.objects.create(
+            registrace=teammate_registration,
+            cast_zavodu=final,
+            cas_setiny=6000,
+            umisteni=2,
+            zadal_trener=self.trainer,
+            je_zverejneny=True,
+        )
+        self.client.force_login(swimmer_user)
+
+        response = self.client.get(
+            reverse("swimmer_race_detail", args=(race.pk,))
+        )
+
+        self.assertContains(response, "Zveřejněné výsledky")
+        self.assertContains(response, "1:04.37")
+        self.assertContains(response, "1.")
+        self.assertContains(response, "result-detail-teammate")
+        self.assertContains(response, "1:00.00")
+        self.assertNotContains(response, "1:10.00")
+
     def test_swimmer_can_open_race_and_training_details_for_active_club(self):
         swimmer_user = User.objects.create_user(
             username="detail-swimmer",
@@ -2607,7 +2766,7 @@ class AdminManagementTests(TestCase):
             f"{reverse('profile')}?next=/sprava/",
         )
 
-    def test_legacy_prototype_pages_are_unavailable_to_regular_users(self):
+    def test_legacy_prototype_pages_redirect_regular_users_to_their_home(self):
         regular_user = User.objects.create_user(username="prototype-visitor")
         self.client.force_login(regular_user)
         legacy_urls = (
@@ -2631,7 +2790,34 @@ class AdminManagementTests(TestCase):
                 response = self.client.get(url)
 
                 self.assertEqual(response.status_code, 302)
-                self.assertTrue(response.url.startswith(reverse("login")))
+                self.assertEqual(response.url, reverse("profile"))
+
+    def test_legacy_prototype_pages_redirect_superusers_to_management(self):
+        response = self.client.get(reverse("zavody_list"))
+
+        self.assertRedirects(response, reverse("admin_management"))
+
+    def test_legacy_prototype_pages_redirect_trainers_to_their_dashboard(self):
+        trainer_user = User.objects.create_user(username="legacy-coach")
+        Trener.objects.create(uzivatel=trainer_user)
+        self.client.force_login(trainer_user)
+
+        response = self.client.get(reverse("zavod_detail", kwargs={"pk": 1}))
+
+        self.assertRedirects(response, reverse("coach_dashboard"))
+
+    def test_legacy_prototype_pages_redirect_swimmers_to_their_dashboard(self):
+        swimmer_user = User.objects.create_user(username="legacy-swimmer")
+        Plavec.objects.create(
+            uzivatel=swimmer_user,
+            pohlavi="zena",
+            rok_narozeni=2012,
+        )
+        self.client.force_login(swimmer_user)
+
+        response = self.client.get(reverse("plavec_detail", kwargs={"pk": 1}))
+
+        self.assertRedirects(response, reverse("swimmer_dashboard"))
 
     def test_legacy_prototype_links_are_hidden_from_navigation(self):
         response = self.client.get(reverse("admin_management"))

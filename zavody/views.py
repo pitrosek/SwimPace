@@ -79,6 +79,11 @@ def home(request):
         return redirect("swimmer_dashboard")
     return redirect("profile")
 
+
+def legacy_prototype_redirect(request, **kwargs):
+    return home(request)
+
+
 # Seznam všech závodů
 @superuser_required
 def zavody_list(request):
@@ -1403,6 +1408,52 @@ def respond_to_training(request, pk):
 
 
 @login_required(login_url="login")
+def swimmer_races(request):
+    if request.user.is_superuser:
+        return redirect("admin_management")
+    swimmer = Plavec.objects.filter(uzivatel=request.user).first()
+    if swimmer is None:
+        return redirect("profile")
+
+    now = timezone.now()
+    races = (
+        Zavod.objects.filter(klub__in=_active_clubs_for_swimmer(swimmer))
+        .select_related("klub")
+        .prefetch_related(
+            Prefetch(
+                "discipliny",
+                queryset=DisciplinyZavodu.objects.select_related(
+                    "disciplina", "vekova_kategorie"
+                ).order_by("poradi"),
+            )
+        )
+    )
+    return render(
+        request,
+        "zavody/swimmer_races.html",
+        {
+            "race_sections": (
+                {
+                    "title": "Nadcházející závody",
+                    "races": races.filter(zacatek__gt=now).order_by("zacatek"),
+                },
+                {
+                    "title": "Probíhající závody",
+                    "races": races.filter(
+                        zacatek__lte=now,
+                        konec__gte=now,
+                    ).order_by("zacatek"),
+                },
+                {
+                    "title": "Proběhlé závody",
+                    "races": races.filter(konec__lt=now).order_by("-zacatek"),
+                },
+            ),
+        },
+    )
+
+
+@login_required(login_url="login")
 def swimmer_race_detail(request, pk):
     if request.user.is_superuser:
         return redirect("admin_management")
@@ -1437,6 +1488,24 @@ def swimmer_race_detail(request, pk):
         )
         .order_by("poradi")
     )
+    swimmer_results = (
+        Vysledek.objects.filter(
+            registrace__plavec__isnull=False,
+            cast_zavodu__disciplina_zavodu__zavod=race,
+            je_zverejneny=True,
+        )
+        .select_related(
+            "registrace__plavec__uzivatel",
+            "cast_zavodu__disciplina_zavodu__disciplina",
+        )
+        .order_by("cast_zavodu__disciplina_zavodu__poradi", "umisteni")
+    )
+    results_by_discipline = {}
+    for result in swimmer_results:
+        discipline_id = result.cast_zavodu.disciplina_zavodu_id
+        results_by_discipline.setdefault(discipline_id, []).append(result)
+    for discipline in disciplines:
+        discipline.swimmer_results = results_by_discipline.get(discipline.pk, [])
     return render(
         request,
         "zavody/swimmer_race_detail.html",
@@ -1444,6 +1513,49 @@ def swimmer_race_detail(request, pk):
             "race": race,
             "disciplines": disciplines,
             "now": timezone.now(),
+        },
+    )
+
+
+@login_required(login_url="login")
+def swimmer_trainings(request):
+    if request.user.is_superuser:
+        return redirect("admin_management")
+    swimmer = Plavec.objects.filter(uzivatel=request.user).first()
+    if swimmer is None:
+        return redirect("profile")
+
+    now = timezone.now()
+    trainings = (
+        Trenink.objects.filter(klub__in=_active_clubs_for_swimmer(swimmer))
+        .select_related("klub")
+    )
+    return render(
+        request,
+        "zavody/swimmer_trainings.html",
+        {
+            "now": now,
+            "training_sections": (
+                {
+                    "title": "Nadcházející tréninky",
+                    "trainings": trainings.filter(zacatek__gt=now).order_by(
+                        "zacatek"
+                    ),
+                },
+                {
+                    "title": "Probíhající tréninky",
+                    "trainings": trainings.filter(
+                        zacatek__lte=now,
+                        konec__gte=now,
+                    ).order_by("zacatek"),
+                },
+                {
+                    "title": "Proběhlé tréninky",
+                    "trainings": trainings.filter(konec__lt=now).order_by(
+                        "-zacatek"
+                    ),
+                },
+            ),
         },
     )
 

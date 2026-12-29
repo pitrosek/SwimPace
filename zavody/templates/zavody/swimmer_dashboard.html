@@ -7,6 +7,14 @@
     <div class="detail-header mb-4">
         <h1><i class="bi bi-water"></i> Můj plavecký přehled</h1>
         <p class="mb-0">Závody a tréninky v klubech, kde máte aktivní členství</p>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+            <a href="{% url 'swimmer_races' %}" class="btn btn-outline-primary">
+                Všechny závody
+            </a>
+            <a href="{% url 'swimmer_trainings' %}" class="btn btn-outline-primary">
+                Všechny tréninky
+            </a>
+        </div>
     </div>
 
     <div class="row g-4">

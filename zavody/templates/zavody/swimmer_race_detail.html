@@ -62,6 +62,35 @@
             {% else %}
             <p class="text-muted mb-0">Zatím není přihlášený žádný plavec.</p>
             {% endif %}
+            {% if discipline.swimmer_results %}
+            <h4 class="h6 mt-4">Zveřejněné výsledky</h4>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead>
+                        <tr>
+                            <th>Plavec</th>
+                            <th>Výsledek</th>
+                            <th>Čas</th>
+                            <th>Umístění</th>
+                            <th>Body</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for result in discipline.swimmer_results %}
+                        <tr>
+                            <td>
+                                {{ result.registrace.plavec.uzivatel.get_full_name|default:result.registrace.plavec.uzivatel.username }}
+                            </td>
+                            <td>{{ result.get_stav_display }}</td>
+                            <td>{{ result.cas_formatovany|default:"—" }}</td>
+                            <td>{% if result.umisteni %}{{ result.umisteni }}.{% else %}—{% endif %}</td>
+                            <td>{{ result.body|default:"—" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
         </div>
     </section>
     {% empty %}

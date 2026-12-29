@@ -1,0 +1,36 @@
+\babel@toc {czech}{}\relax 
+\contentsline {chapter}{Poděkování}{3}{chapter*.1}%
+\contentsline {chapter}{Prohlášení}{5}{chapter*.2}%
+\contentsline {chapter}{Abstrakt}{7}{chapter*.3}%
+\contentsline {chapter}{Abstract}{9}{chapter*.4}%
+\contentsline {chapter}{Úvod}{1}{chapter*.6}%
+\contentsline {chapter}{\numberline {1}Využité technologie}{3}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Python}{3}{section.1.1}%
+\contentsline {section}{\numberline {1.2}Django}{3}{section.1.2}%
+\contentsline {section}{\numberline {1.3}MariaDB}{3}{section.1.3}%
+\contentsline {section}{\numberline {1.4}Uživatelské rozhraní}{4}{section.1.4}%
+\contentsline {section}{\numberline {1.5}Docker Compose a vývojové prostředí}{4}{section.1.5}%
+\contentsline {chapter}{\numberline {2}Analýza a návrh aplikace}{5}{chapter.2}%
+\contentsline {section}{\numberline {2.1}Uživatelé a role}{5}{section.2.1}%
+\contentsline {section}{\numberline {2.2}Funkční požadavky}{5}{section.2.2}%
+\contentsline {section}{\numberline {2.3}Datový model}{6}{section.2.3}%
+\contentsline {section}{\numberline {2.4}Oddělení klubových dat}{6}{section.2.4}%
+\contentsline {chapter}{\numberline {3}Implementace}{9}{chapter.3}%
+\contentsline {section}{\numberline {3.1}Struktura aplikace}{9}{section.3.1}%
+\contentsline {section}{\numberline {3.2}Účty a členství}{9}{section.3.2}%
+\contentsline {section}{\numberline {3.3}Závody a výsledky}{9}{section.3.3}%
+\contentsline {section}{\numberline {3.4}Tréninky a docházka}{10}{section.3.4}%
+\contentsline {section}{\numberline {3.5}Rozhraní a nasazení pro předvádění}{10}{section.3.5}%
+\contentsline {chapter}{\numberline {4}Uživatelská příručka}{11}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Přihlášení}{11}{section.4.1}%
+\contentsline {section}{\numberline {4.2}Administrátor}{12}{section.4.2}%
+\contentsline {section}{\numberline {4.3}Trenér}{13}{section.4.3}%
+\contentsline {subsection}{\numberline {4.3.1}Můj profil}{15}{subsection.4.3.1}%
+\contentsline {section}{\numberline {4.4}Plavec}{16}{section.4.4}%
+\contentsline {subsection}{\numberline {4.4.1}Můj profil a docházka}{17}{subsection.4.4.1}%
+\contentsline {section}{\numberline {4.5}Spuštění pro předvádění}{19}{section.4.5}%
+\contentsline {chapter}{\numberline {5}Testování a výsledky}{21}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Automatické testování}{21}{section.5.1}%
+\contentsline {section}{\numberline {5.2}Ověření MariaDB}{21}{section.5.2}%
+\contentsline {section}{\numberline {5.3}Omezení a další rozvoj}{21}{section.5.3}%
+\contentsline {chapter}{Závěr}{23}{chapter*.22}%

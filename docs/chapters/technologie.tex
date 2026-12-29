@@ -22,6 +22,13 @@ backend kompatibilní s MySQL a používá kódování UTF-8 pro plnou podporu
 Automatické testy lze spustit jak nad SQLite, tak nad MariaDB. Databáze
 použitá testovacím runnerem je oddělena od hlavní databáze projektu.
 
+Projekt podporuje také SQLite pro jednodušší místní vývoj. Cílovou databází
+projektu je MariaDB, která se používá při spuštění přes Docker Compose.
+Databázový backend se vybírá konfigurací Django; při jednom spuštění aplikace
+se používá pouze jedna databáze. SQLite a MariaDB mají oddělená data a jejich
+obsah se automaticky nesynchronizuje. Při změně databáze je nutné v cílové
+databázi aplikovat migrace; případná existující data je třeba převést samostatně.
+
 \section{Uživatelské rozhraní}
 Stránky jsou generovány pomocí Django Templates. Bootstrap 5.3 poskytuje rozvržení
 založené na řádcích a sloupcích, formulářové prvky, karty, tabulky a modální
