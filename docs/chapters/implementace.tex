@@ -29,6 +29,29 @@ Po skončení závodu zadává skutečný čas, umístění, body a poznámku. P
 a dosažený čas jsou oddělená pole. Výsledek se může zobrazit plavci až po
 zveřejnění.
 
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{image/zavody_trener_i_plavec.png}
+    \caption{Přehled závodů v klubech s aktivním působením uživatele. Závody jsou rozděleny na nadcházející, probíhající a proběhlé; trenér může z přehledu naplánovat nový závod.}
+    \label{fig:zavody-prehled}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.86\textwidth]{image/plavec_detail_zavodu.png}
+    \caption{Detail závodu z pohledu plavce s disciplínami, přihlášenými plavci a zveřejněnými výsledky.}
+    \label{fig:plavec-detail-zavodu}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{image/zavody_trener_vysledky.png}
+    \caption{Zadávání a zveřejnění výsledků závodu po disciplínách. Trenér vyplňuje stav výsledku, výsledný čas, umístění, body a poznámku; přihlášený čas zůstává oddělený.}
+    \label{fig:zavody-vysledky}
+\end{figure}
+
+\FloatBarrier
+
 \section{Tréninky a docházka}
 Trenér vytvoří trénink s termínem, místem, popisem a plánem. Plavec může
 před začátkem uložit či změnit odpověď na účast. V detailu trenér vidí
@@ -38,6 +61,29 @@ Po skončení tréninku trenér může uložit skutečný průběh a pro jednotl
 plavce nastavit „Přítomen“, „Nepřítomen“ nebo „Omluven“. Nevyplněný stav
 zůstává nezaznamenaný a nepovažuje se automaticky za absenci. Odpovědi plavců
 na skončené tréninky jsou v profilu zobrazeny odděleně od skutečné docházky.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{image/plavec_i_trener_treninky.png}
+    \caption{Přehled tréninků v klubech s aktivním působením uživatele rozdělený na nadcházející, probíhající a proběhlé. Trenér může z přehledu naplánovat nový trénink a otevřít odpovědi plavců.}
+    \label{fig:treninky-prehled}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.86\textwidth]{image/plavec_trenink_detail.png}
+    \caption{Detail tréninku z pohledu plavce s informacemi o akci, plánem tréninku, skutečnými účastníky a vlastní docházkou.}
+    \label{fig:plavec-trenink-detail}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{image/trener_detail_treninku_zadavani_dochazky.png}
+    \caption{Detail tréninku z pohledu trenéra: přehled odpovědí plavců, zaznamenání skutečného průběhu a tabulka pro zápis skutečné docházky.}
+    \label{fig:trener-dochazka}
+\end{figure}
+
+\FloatBarrier
 
 \section{Rozhraní a nasazení pro předvádění}
 Stránky jsou renderovány na serveru šablonami Django. Aplikace i MariaDB jsou

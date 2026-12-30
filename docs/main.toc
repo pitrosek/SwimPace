@@ -19,18 +19,18 @@
 \contentsline {section}{\numberline {3.1}Struktura aplikace}{9}{section.3.1}%
 \contentsline {section}{\numberline {3.2}Účty a členství}{9}{section.3.2}%
 \contentsline {section}{\numberline {3.3}Závody a výsledky}{9}{section.3.3}%
-\contentsline {section}{\numberline {3.4}Tréninky a docházka}{10}{section.3.4}%
-\contentsline {section}{\numberline {3.5}Rozhraní a nasazení pro předvádění}{10}{section.3.5}%
-\contentsline {chapter}{\numberline {4}Uživatelská příručka}{11}{chapter.4}%
-\contentsline {section}{\numberline {4.1}Přihlášení}{11}{section.4.1}%
-\contentsline {section}{\numberline {4.2}Administrátor}{12}{section.4.2}%
-\contentsline {section}{\numberline {4.3}Trenér}{13}{section.4.3}%
-\contentsline {subsection}{\numberline {4.3.1}Můj profil}{15}{subsection.4.3.1}%
-\contentsline {section}{\numberline {4.4}Plavec}{16}{section.4.4}%
-\contentsline {subsection}{\numberline {4.4.1}Můj profil a docházka}{17}{subsection.4.4.1}%
-\contentsline {section}{\numberline {4.5}Spuštění pro předvádění}{19}{section.4.5}%
-\contentsline {chapter}{\numberline {5}Testování a výsledky}{21}{chapter.5}%
-\contentsline {section}{\numberline {5.1}Automatické testování}{21}{section.5.1}%
-\contentsline {section}{\numberline {5.2}Ověření MariaDB}{21}{section.5.2}%
-\contentsline {section}{\numberline {5.3}Omezení a další rozvoj}{21}{section.5.3}%
-\contentsline {chapter}{Závěr}{23}{chapter*.22}%
+\contentsline {section}{\numberline {3.4}Tréninky a docházka}{11}{section.3.4}%
+\contentsline {section}{\numberline {3.5}Rozhraní a nasazení pro předvádění}{13}{section.3.5}%
+\contentsline {chapter}{\numberline {4}Uživatelská příručka}{15}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Přihlášení}{15}{section.4.1}%
+\contentsline {section}{\numberline {4.2}Administrátor}{16}{section.4.2}%
+\contentsline {section}{\numberline {4.3}Trenér}{17}{section.4.3}%
+\contentsline {subsection}{\numberline {4.3.1}Můj profil}{19}{subsection.4.3.1}%
+\contentsline {section}{\numberline {4.4}Plavec}{20}{section.4.4}%
+\contentsline {subsection}{\numberline {4.4.1}Můj profil a docházka}{21}{subsection.4.4.1}%
+\contentsline {section}{\numberline {4.5}Spuštění pro předvádění}{23}{section.4.5}%
+\contentsline {chapter}{\numberline {5}Testování a výsledky}{25}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Automatické testování}{25}{section.5.1}%
+\contentsline {section}{\numberline {5.2}Ověření MariaDB}{25}{section.5.2}%
+\contentsline {section}{\numberline {5.3}Omezení a další rozvoj}{25}{section.5.3}%
+\contentsline {chapter}{Závěr}{27}{chapter*.28}%
