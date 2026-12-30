@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.11.11)  30 DEC 2026 17:22
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.11.11)  30 DEC 2026 21:11
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -736,8 +736,6 @@ Overfull \hbox (89.28847pt too wide) in paragraph at lines 72--78
 
 {/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}{/usr/share/texmf/fonts/enc/
 dvips/tex-gyre/q-ec.enc} <./image/logo-skoly.png> <./image/programovani-02.jpg>
-] [2
-
 ]
 LaTeX Font Info:    Trying to load font information for T1+qhv on input line 82
 .
@@ -746,34 +744,31 @@ File: t1qhv.fd 2009/09/25 v1.2 font definition file for T1/qhv
 )
 LaTeX Font Info:    Font shape `T1/qhv/b/n' will be
 (Font)              scaled to size 22.88956pt on input line 82.
- [3
+ [2
+
+
+] [3
+
 
 ] [4
 
+
 ] [5
 
-] [6
+] (./main.toc
+[6
 
-] [7
-
-]
-[8
-
-] [9] [10
-
-] (./main.toc [11
 
 ])
 \tf@toc=\write5
 \openout5 = `main.toc'.
 
- [12] (./chapters/uvod.tex
+ [7] (./chapters/uvod.tex
 LaTeX Font Info:    Font shape `T1/qhv/b/n' will be
 (Font)              scaled to size 15.89755pt on input line 1.
 LaTeX Font Info:    Trying to load font information for TS1+qpl on input line 1
 7.
-
-(/usr/share/texmf/tex/latex/tex-gyre/ts1qpl.fd
+ (/usr/share/texmf/tex/latex/tex-gyre/ts1qpl.fd
 File: ts1qpl.fd 2009/09/25 v1.2 font definition file for TS1/qpl
 ))
 Underfull \vbox (badness 10000) has occurred while \output is active []
@@ -838,62 +833,43 @@ been already used, duplicate ignored
 <to be read again> 
                    \relax 
 l.156 \chapter
-              {Implementace} [7]
-pdfTeX warning (ext4): destination with the same identifier (name{page.8}) has 
-been already used, duplicate ignored
-<to be read again> 
-                   \relax 
-l.156 \chapter
-              {Implementace} [8]
+              {Implementace} [7] [8]
 Kapitola 3.
 (./chapters/implementace.tex
-<image/zavody_trener_i_plavec.png, id=285, 1452.42625pt x 781.92125pt>
+<image/zavody_trener_i_plavec.png, id=265, 1452.42625pt x 781.92125pt>
 File: image/zavody_trener_i_plavec.png Graphic file (type png)
 <use image/zavody_trener_i_plavec.png>
 Package pdftex.def Info: image/zavody_trener_i_plavec.png  used on input line 3
 4.
 (pdftex.def)             Requested size: 418.82375pt x 225.47472pt.
-<image/plavec_detail_zavodu.png, id=286, 1152.305pt x 938.50626pt>
+<image/plavec_detail_zavodu.png, id=266, 1152.305pt x 938.50626pt>
 File: image/plavec_detail_zavodu.png Graphic file (type png)
 <use image/plavec_detail_zavodu.png>
 Package pdftex.def Info: image/plavec_detail_zavodu.png  used on input line 41.
 
 (pdftex.def)             Requested size: 391.51021pt x 318.8731pt.
-<image/zavody_trener_vysledky.png, id=287, 1230.5975pt x 808.01875pt>
+<image/zavody_trener_vysledky.png, id=267, 1230.5975pt x 808.01875pt>
 File: image/zavody_trener_vysledky.png Graphic file (type png)
 <use image/zavody_trener_vysledky.png>
 Package pdftex.def Info: image/zavody_trener_vysledky.png  used on input line 4
 8.
 (pdftex.def)             Requested size: 418.82375pt x 274.99399pt.
+ [9
 
-pdfTeX warning (ext4): destination with the same identifier (name{page.9}) has 
-been already used, duplicate ignored
-<to be read again> 
-                   \relax 
-l.53 \FloatBarrier
-                   [9
-
-]
-pdfTeX warning (ext4): destination with the same identifier (name{page.10}) has
- been already used, duplicate ignored
-<to be read again> 
-                   \relax 
-l.53 \FloatBarrier
-                   [10 <./image/zavody_trener_i_plavec.png> <./image/plavec_det
-ail_zavodu.png>]
-<image/plavec_i_trener_treninky.png, id=296, 1573.88pt x 940.51375pt>
+] [10 <./image/zavody_trener_i_plavec.png> <./image/plavec_detail_zavodu.png>]
+<image/plavec_i_trener_treninky.png, id=278, 1573.88pt x 940.51375pt>
 File: image/plavec_i_trener_treninky.png Graphic file (type png)
 <use image/plavec_i_trener_treninky.png>
 Package pdftex.def Info: image/plavec_i_trener_treninky.png  used on input line
  67.
 (pdftex.def)             Requested size: 432.48051pt x 258.43399pt.
-<image/plavec_trenink_detail.png, id=297, 1080.035pt x 882.29625pt>
+<image/plavec_trenink_detail.png, id=279, 1080.035pt x 882.29625pt>
 File: image/plavec_trenink_detail.png Graphic file (type png)
 <use image/plavec_trenink_detail.png>
 Package pdftex.def Info: image/plavec_trenink_detail.png  used on input line 74
 .
 (pdftex.def)             Requested size: 391.51021pt x 319.82083pt.
-<image/trener_detail_treninku_zadavani_dochazky.png, id=298, 1524.69624pt x 853
+<image/trener_detail_treninku_zadavani_dochazky.png, id=280, 1524.69624pt x 853
 .1875pt>
 File: image/trener_detail_treninku_zadavani_dochazky.png Graphic file (type png
 )
@@ -901,99 +877,88 @@ File: image/trener_detail_treninku_zadavani_dochazky.png Graphic file (type png
 Package pdftex.def Info: image/trener_detail_treninku_zadavani_dochazky.png  us
 ed on input line 81.
 (pdftex.def)             Requested size: 432.48051pt x 242.0023pt.
-
-pdfTeX warning (ext4): destination with the same identifier (name{page.11}) has
- been already used, duplicate ignored
-<to be read again> 
-                   \relax 
-l.86 \FloatBarrier
-                   [11 <./image/zavody_trener_vysledky.png>]
-pdfTeX warning (ext4): destination with the same identifier (name{page.12}) has
- been already used, duplicate ignored
-<to be read again> 
-                   \relax 
-l.86 \FloatBarrier
-                   [12 <./image/plavec_i_trener_treninky.png> <./image/plavec_t
-renink_detail.png>])
+ [11 <./image/zavody_trener_vysledky.png>]
+[12 <./image/plavec_i_trener_treninky.png> <./image/plavec_trenink_detail.png>]
+)
 Underfull \hbox (badness 1762) in paragraph at lines 89--158
 \T1/qpl/m/n/12 spou²-t¥ny po-mocí Docker Com-pose. P°i startu webo-vého kon-tej
 -neru se apli-kují
  []
 
-[13 <./image/trener_detail_treninku_zadavani_dochazky.png>] [14
-
-]
+[13 <./image/trener_detail_treninku_zadavani_dochazky.png>]
 Kapitola 4.
 (./chapters/prirucka.tex
-<image/prihlaseni.png, id=319, 612.2875pt x 441.65pt>
+<image/prihlaseni.png, id=298, 612.2875pt x 441.65pt>
 File: image/prihlaseni.png Graphic file (type png)
 <use image/prihlaseni.png>
 Package pdftex.def Info: image/prihlaseni.png  used on input line 9.
 (pdftex.def)             Requested size: 373.3035pt x 269.26457pt.
- [15 <./image/prihlaseni.png (PNG copy)>]
-<image/admin-vytvoreni.png, id=325, 1256.695pt x 770.88pt>
+ [14
+
+ <./image/prihlaseni.png (PNG copy)>]
+<image/admin-vytvoreni.png, id=305, 1256.695pt x 770.88pt>
 File: image/admin-vytvoreni.png Graphic file (type png)
 <use image/admin-vytvoreni.png>
 Package pdftex.def Info: image/admin-vytvoreni.png  used on input line 33.
 (pdftex.def)             Requested size: 400.61703pt x 245.74562pt.
-<image/admin-kluby.png, id=326, 1441.385pt x 578.16pt>
+<image/admin-kluby.png, id=306, 1441.385pt x 578.16pt>
 File: image/admin-kluby.png Graphic file (type png)
 <use image/admin-kluby.png>
 Package pdftex.def Info: image/admin-kluby.png  used on input line 40.
 (pdftex.def)             Requested size: 400.61703pt x 160.69272pt.
- [16 <./image/admin-vytvoreni.png> <./image/admin-kluby.png (PNG copy)>]
-<image/trener-prehled.png, id=334, 1167.36125pt x 770.88pt>
+ [15 <./image/admin-vytvoreni.png> <./image/admin-kluby.png (PNG copy)>]
+<image/trener-prehled.png, id=314, 1167.36125pt x 770.88pt>
 File: image/trener-prehled.png Graphic file (type png)
 <use image/trener-prehled.png>
 Package pdftex.def Info: image/trener-prehled.png  used on input line 53.
 (pdftex.def)             Requested size: 400.61703pt x 264.55412pt.
-<image/trener-zavod.png, id=335, 766.865pt x 863.225pt>
+<image/trener-zavod.png, id=315, 766.865pt x 863.225pt>
 File: image/trener-zavod.png Graphic file (type png)
 <use image/trener-zavod.png>
 Package pdftex.def Info: image/trener-zavod.png  used on input line 65.
 (pdftex.def)             Requested size: 300.46277pt x 338.22383pt.
-<image/trener-trenink.png, id=336, 781.92125pt x 644.4075pt>
+<image/trener-trenink.png, id=316, 781.92125pt x 644.4075pt>
 File: image/trener-trenink.png Graphic file (type png)
 <use image/trener-trenink.png>
 Package pdftex.def Info: image/trener-trenink.png  used on input line 76.
 (pdftex.def)             Requested size: 327.7763pt x 270.12816pt.
- [17 <./image/trener-prehled.png>] [18 <./image/trener-zavod.png> <./image/tren
+ [16 <./image/trener-prehled.png>] [17 <./image/trener-zavod.png> <./image/tren
 er-trenink.png>]
 LaTeX Font Info:    Font shape `T1/qhv/b/n' will be
 (Font)              scaled to size 13.24796pt on input line 82.
-<image/profil-trener-horni.png, id=349, 970.62625pt x 770.88pt>
+<image/profil-trener-horni.png, id=329, 970.62625pt x 770.88pt>
 File: image/profil-trener-horni.png Graphic file (type png)
 <use image/profil-trener-horni.png>
 Package pdftex.def Info: image/profil-trener-horni.png  used on input line 90.
 (pdftex.def)             Requested size: 355.08984pt x 282.02168pt.
-<image/profil-trener-dolni.png, id=350, 1463.4675pt x 770.88pt>
+<image/profil-trener-dolni.png, id=330, 1463.4675pt x 770.88pt>
 File: image/profil-trener-dolni.png Graphic file (type png)
 <use image/profil-trener-dolni.png>
 Package pdftex.def Info: image/profil-trener-dolni.png  used on input line 97.
 (pdftex.def)             Requested size: 400.61703pt x 211.02223pt.
 
-[19 <./image/profil-trener-horni.png (PNG copy)>]
-<image/plavec-prehled.png, id=358, 1023.825pt x 770.88pt>
+[18 <./image/profil-trener-horni.png (PNG copy)>]
+<image/plavec-prehled.png, id=338, 1023.825pt x 770.88pt>
 File: image/plavec-prehled.png Graphic file (type png)
 <use image/plavec-prehled.png>
 Package pdftex.def Info: image/plavec-prehled.png  used on input line 115.
 (pdftex.def)             Requested size: 400.61703pt x 301.64182pt.
- [20 <./image/profil-trener-dolni.png (PNG copy)>]
-<image/profil-plavec.png, id=364, 770.88pt x 849.1725pt>
+ [19 <./image/profil-trener-dolni.png (PNG copy)>]
+<image/profil-plavec.png, id=344, 770.88pt x 849.1725pt>
 File: image/profil-plavec.png Graphic file (type png)
 <use image/profil-plavec.png>
 Package pdftex.def Info: image/profil-plavec.png  used on input line 129.
 (pdftex.def)             Requested size: 382.40338pt x 421.24222pt.
- [21 <./image/plavec-prehled.png>] [22 <./image/profil-plavec.png (PNG copy)>])
- [23] [24
+ [20 <./image/plavec-prehled.png>] [21 <./image/profil-plavec.png (PNG copy)>])
+ [22]
+Kapitola 5.
+(./chapters/testovani.tex [23
+
+]) [24] (./chapters/zaver.tex) [25
+
+] [26
 
 ]
-Kapitola 5.
-(./chapters/testovani.tex [25]) [26] (./chapters/zaver.tex) [27
-
-] [28
-
-] [29]
 (./main.aux)
  ***********
 LaTeX2e <2023-11-01> patch level 1
@@ -1003,8 +968,8 @@ Package rerunfilecheck Info: File `main.out' has not changed.
 (rerunfilecheck)             Checksum: 95767BD4D42D888FD942EEB343A94AFD;4519.
  ) 
 Here is how much of TeX's memory you used:
- 24282 strings out of 475350
- 460941 string characters out of 5770203
+ 24279 strings out of 475350
+ 460916 string characters out of 5770203
  1937975 words of memory out of 5000000
  45823 multiletter control sequences out of 15000+600000
  605718 words of font info for 63 fonts, out of 8000000 for 9000
@@ -1014,10 +979,10 @@ Here is how much of TeX's memory you used:
 600pk></usr/share/texmf/fonts/type1/public/tex-gyre/qhvb.pfb></usr/share/texmf/
 fonts/type1/public/tex-gyre/qplb.pfb></usr/share/texmf/fonts/type1/public/tex-g
 yre/qplr.pfb></usr/share/texmf/fonts/type1/public/tex-gyre/qplri.pfb>
-Output written on main.pdf (41 pages, 3192599 bytes).
+Output written on main.pdf (33 pages, 3191058 bytes).
 PDF statistics:
- 504 PDF objects out of 1000 (max. 8388607)
- 387 compressed objects within 4 object streams
- 99 named destinations out of 1000 (max. 500000)
+ 473 PDF objects out of 1000 (max. 8388607)
+ 364 compressed objects within 4 object streams
+ 96 named destinations out of 1000 (max. 500000)
  387 words of extra memory for PDF output out of 10000 (max. 10000000)
 
